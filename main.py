@@ -81,7 +81,7 @@ from PySide6.QtNetwork import (
 APP_ID = "Easy-TodoList.App"
 APP_NAME = "Easy-TodoList"
 APP_DISPLAY_NAME = "Easy-TodoList"
-APP_VERSION = "1.5"
+APP_VERSION = "1.5.1"
 
 logger = logging.getLogger(APP_NAME)
 
@@ -2585,6 +2585,9 @@ class MainWindow(QWidget):
         self._main_panel.settings_btn.setVisible(not show)
         if self.isVisible():
             self._effects_timer.start(0)
+
+    def _open_github(self):
+        QDesktopServices.openUrl(QUrl(GITHUB_REPO_URL))
 
     # -------------------------------------------------------------- 待办
     def reveal_add_input(self):
