@@ -17,12 +17,13 @@ A lightweight Windows desktop floating to-do widget: always-on-desktop, transluc
 
 - 🧊 Frosted glass (blur) + rounded floating panels; the blur is strictly clipped inside the rounded corners (no square leakage), layered with a Liquid Glass gradient, top specular highlight and gradient border.
 - 🎨 Two UI themes: iOS Liquid Glass / Default (keeps the original Material palette and flat settings list). Toggle "Liquid Glass" in settings to switch instantly; works in both dark and light mode and is saved automatically.
+- 🎨 Color schemes: 5 built-in schemes — Classic Blue, Forest Green, Twilight Violet, Sunset Orange, Obsidian Gold — each defines primary, secondary, background, surface, text and border colors, derived into the full set of UI tokens for both dark and light mode. Pick a scheme card in settings, or switch to "Custom" to override each color with a color picker; contrast is auto-tuned to WCAG AA and shown live, and choices persist across restarts.
 - 📌 Top info bar: app logo + dynamic "N to-dos" count + blue gradient add button + glass settings button.
 - 📝 Main panel: "All To-dos" title + inline glass input (Enter to add) + to-do list + empty-state hint.
 - ✅ Click a to-do row to mark it done (springy check fill animation, strikethrough + dimmed).
 - 🖱 Hover a row to lift it and fade in edit / delete buttons; buttons bounce on press; press Esc to cancel editing.
 - ⭕ Two circular floating buttons at bottom-right: check (mark all done), cross (clear completed, executes immediately).
-- ⚙️ Grouped glass-card settings view (replaces the main content area): Liquid Glass theme toggle, dark mode, frosted opacity, corner radius, always-on-top, show/hide top bar, lock position, lock size, launch at startup, tray behavior, global hotkeys.
+- ⚙️ Grouped glass-card settings view (replaces the main content area): Liquid Glass theme toggle, dark mode, color scheme & custom color pickers, frosted opacity, corner radius, always-on-top, show/hide top bar, lock position, lock size, launch at startup, tray behavior, global hotkeys.
 - 🔔 Toast feedback, page fade transition and new-row fade-in.
 - ⌨️ Global hotkeys: summon widget / new to-do (Windows `RegisterHotKey`, no extra dependency).
 - 🖱 Drag from any blank area; resize via the bottom-right grip.

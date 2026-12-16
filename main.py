@@ -65,8 +65,10 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QAbstractButton,
     QApplication,
+    QColorDialog,
     QFrame,
     QGraphicsOpacityEffect,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -89,7 +91,7 @@ from PySide6.QtNetwork import (
 APP_ID = "Easy-TodoList.App"
 APP_NAME = "Easy-TodoList"
 APP_DISPLAY_NAME = "Easy-TodoList"
-APP_VERSION = "1.6.0"
+APP_VERSION = "1.7.0"
 
 logger = logging.getLogger(APP_NAME)
 
@@ -132,6 +134,7 @@ WINDOW_OUTER_MARGIN = 0
 DARK_COLORS = {
     "theme": "dark",
     "style": "liquid",
+    "background": "#161820",
     "card": QColor(22, 24, 32, 184),
     "text": "#F5F5F7",
     "subtext": "#9C9CA8",
@@ -160,6 +163,7 @@ DARK_COLORS = {
     "primary_pressed": "#0070E0",
     "primary_soft": "rgba(10, 132, 255, 58)",
     "on_primary": "#FFFFFF",
+    "secondary": "#5E5CE6",
     "track_off": "#48484A",
     "scroll": "rgba(255, 255, 255, 76)",
     "danger": "#FF453A",
@@ -171,6 +175,7 @@ DARK_COLORS = {
 LIGHT_COLORS = {
     "theme": "light",
     "style": "liquid",
+    "background": "#F2F3F8",
     "card": QColor(250, 251, 255, 176),
     "text": "#1C1C1E",
     "subtext": "#6E6E73",
@@ -199,6 +204,7 @@ LIGHT_COLORS = {
     "primary_pressed": "#0062CC",
     "primary_soft": "rgba(0, 122, 255, 38)",
     "on_primary": "#FFFFFF",
+    "secondary": "#5856D6",
     "track_off": "#D1D1D6",
     "scroll": "rgba(60, 60, 67, 86)",
     "danger": "#FF3B30",
@@ -212,6 +218,7 @@ LIGHT_COLORS = {
 MATERIAL_DARK_COLORS = {
     "theme": "dark",
     "style": "default",
+    "background": "#1C1F28",
     "card": QColor(24, 26, 33, 184),
     "text": "#EEF1F7",
     "subtext": "#9AA4B5",
@@ -239,6 +246,7 @@ MATERIAL_DARK_COLORS = {
     "primary_pressed": "#4A67E0",
     "primary_soft": "rgba(91, 124, 250, 42)",
     "on_primary": "#FFFFFF",
+    "secondary": "#8B7CF8",
     "track_off": "#3B4250",
     "scroll": "rgba(255, 255, 255, 52)",
     "danger": "#FF6B6B",
@@ -250,6 +258,7 @@ MATERIAL_DARK_COLORS = {
 MATERIAL_LIGHT_COLORS = {
     "theme": "light",
     "style": "default",
+    "background": "#FCFDFF",
     "card": QColor(248, 250, 255, 184),
     "text": "#1B1D24",
     "subtext": "#6B7280",
@@ -277,6 +286,7 @@ MATERIAL_LIGHT_COLORS = {
     "primary_pressed": "#3551D2",
     "primary_soft": "rgba(79, 107, 245, 32)",
     "on_primary": "#FFFFFF",
+    "secondary": "#8B5CF6",
     "track_off": "#D8DCE8",
     "scroll": "rgba(20, 24, 40, 60)",
     "danger": "#E5484D",
@@ -284,6 +294,144 @@ MATERIAL_LIGHT_COLORS = {
     "success": "#2F9E5F",
     "shadow": QColor(32, 40, 80, 90),
 }
+
+
+# ---------------------------------------------------------------------------
+# 配色方案（5 套内置色系 + 自定义颜色）
+# 每套色系只定义 6 个种子色（主色/辅助色/背景/表面/文字/边框，深浅色各一组），
+# 其余 token 由 _derive_palette 按当前界面样式与深浅模式统一推导。
+# ---------------------------------------------------------------------------
+
+SCHEME_KEYS = ("primary", "secondary", "background", "surface", "text", "border")
+SCHEME_FIELD_LABELS = {
+    "primary": "主色",
+    "secondary": "辅助色",
+    "background": "背景色",
+    "surface": "表面色",
+    "text": "文字色",
+    "border": "边框色",
+}
+DEFAULT_COLOR_SCHEME = "classic"
+CUSTOM_SCHEME_ID = "custom"
+
+BUILTIN_COLOR_SCHEMES = {
+    "classic": {
+        "name": "经典蓝",
+        "desc": "iOS 原生蓝 · 沉稳百搭",
+        "seeds": {
+            "dark": {
+                "primary": "#0A84FF",
+                "secondary": "#5E5CE6",
+                "background": "#161820",
+                "surface": "#1C1F29",
+                "text": "#F5F5F7",
+                "border": "#C8CEDE",
+            },
+            "light": {
+                "primary": "#007AFF",
+                "secondary": "#5856D6",
+                "background": "#F2F3F8",
+                "surface": "#FFFFFF",
+                "text": "#1C1C1E",
+                "border": "#5A5A63",
+            },
+        },
+    },
+    "forest": {
+        "name": "森野绿",
+        "desc": "自然有机 · 青绿配暖橙",
+        "seeds": {
+            "dark": {
+                "primary": "#30D158",
+                "secondary": "#F4A261",
+                "background": "#0E1512",
+                "surface": "#18231D",
+                "text": "#F0F6F1",
+                "border": "#9CC5AA",
+            },
+            "light": {
+                "primary": "#1B7F4B",
+                "secondary": "#D97A2B",
+                "background": "#F3F7F2",
+                "surface": "#FFFFFF",
+                "text": "#16211A",
+                "border": "#5B7A66",
+            },
+        },
+    },
+    "violet": {
+        "name": "暮光紫",
+        "desc": "柔和紫调 · 梦幻通透",
+        "seeds": {
+            "dark": {
+                "primary": "#A78BFA",
+                "secondary": "#F472B6",
+                "background": "#12101C",
+                "surface": "#1D1A2E",
+                "text": "#F3F0FB",
+                "border": "#9389B8",
+            },
+            "light": {
+                "primary": "#6A48E0",
+                "secondary": "#D6409F",
+                "background": "#F5F3FB",
+                "surface": "#FFFFFF",
+                "text": "#1B1730",
+                "border": "#6F6890",
+            },
+        },
+    },
+    "sunset": {
+        "name": "落日橙",
+        "desc": "暖橙珊瑚 · 热烈明快",
+        "seeds": {
+            "dark": {
+                "primary": "#FF9F0A",
+                "secondary": "#FF6482",
+                "background": "#16110E",
+                "surface": "#231A15",
+                "text": "#FDF4EC",
+                "border": "#CBA592",
+            },
+            "light": {
+                "primary": "#C2410C",
+                "secondary": "#D6407B",
+                "background": "#FBF5F0",
+                "surface": "#FFFFFF",
+                "text": "#2A1A12",
+                "border": "#8A6450",
+            },
+        },
+    },
+    "gold": {
+        "name": "曜石金",
+        "desc": "黑金质感 · 内敛奢华",
+        "seeds": {
+            "dark": {
+                "primary": "#E3B45C",
+                "secondary": "#C97B4A",
+                "background": "#131210",
+                "surface": "#201D18",
+                "text": "#F7F2E7",
+                "border": "#B5A688",
+            },
+            "light": {
+                "primary": "#8A6414",
+                "secondary": "#B05A2A",
+                "background": "#F8F5EE",
+                "surface": "#FFFFFF",
+                "text": "#221D14",
+                "border": "#7E6E55",
+            },
+        },
+    },
+}
+
+COLOR_SCHEME_IDS = tuple(BUILTIN_COLOR_SCHEMES) + (CUSTOM_SCHEME_ID,)
+COLOR_SCHEME_LABELS = {
+    sid: spec["name"] for sid, spec in BUILTIN_COLOR_SCHEMES.items()
+}
+COLOR_SCHEME_LABELS[CUSTOM_SCHEME_ID] = "自定义"
 
 
 # ---------------------------------------------------------------------------
@@ -297,6 +445,8 @@ UI_STYLE_LABELS = {"default": "默认主题", "liquid": "液态玻璃"}
 DEFAULT_SETTINGS = {
     "theme": "dark",
     "ui_style": DEFAULT_UI_STYLE,
+    "color_scheme": DEFAULT_COLOR_SCHEME,
+    "custom_colors": {},
     "opacity": 100,
     "topmost": False,
     "start_in_tray": False,
@@ -353,12 +503,57 @@ class Config:
         except OSError:
             pass
 
+    def theme_mode(self) -> str:
+        return "dark" if self.settings.get("theme") == "dark" else "light"
+
+    def color_scheme(self) -> str:
+        scheme = self.settings.get("color_scheme", DEFAULT_COLOR_SCHEME)
+        return scheme if scheme in COLOR_SCHEME_IDS else DEFAULT_COLOR_SCHEME
+
+    def custom_seed(self, mode: str | None = None) -> dict:
+        """返回指定深浅模式下用户自定义的 6 个种子色（始终完整、已规范化）。"""
+        mode = mode or self.theme_mode()
+        defaults = BUILTIN_COLOR_SCHEMES[DEFAULT_COLOR_SCHEME]["seeds"][mode]
+        seed = dict(defaults)
+        data = self.settings.get("custom_colors")
+        if isinstance(data, dict) and isinstance(data.get(mode), dict):
+            for key in SCHEME_KEYS:
+                hexv = _normalize_hex(data[mode].get(key))
+                if hexv:
+                    seed[key] = hexv
+        return seed
+
+    def ensure_custom_from(self, scheme_id: str):
+        """首次进入自定义配色时，以当前内置色系为起点，避免切换瞬间的跳变。"""
+        spec = BUILTIN_COLOR_SCHEMES.get(scheme_id)
+        if spec is None:
+            return
+        defaults = _default_custom_colors()
+        data = self.settings.get("custom_colors")
+        if not isinstance(data, dict):
+            data = defaults
+        for mode in ("dark", "light"):
+            cur = data.get(mode) if isinstance(data.get(mode), dict) else {}
+            if all(
+                _normalize_hex(cur.get(k)) == defaults[mode][k] for k in SCHEME_KEYS
+            ):
+                data[mode] = dict(spec["seeds"][mode])
+        self.settings["custom_colors"] = data
+
     @property
     def colors(self) -> dict:
-        dark = self.settings.get("theme") == "dark"
-        if self.settings.get("ui_style", DEFAULT_UI_STYLE) == "default":
-            return MATERIAL_DARK_COLORS if dark else MATERIAL_LIGHT_COLORS
-        return DARK_COLORS if dark else LIGHT_COLORS
+        theme = self.theme_mode()
+        style = (
+            "default"
+            if self.settings.get("ui_style") == "default"
+            else DEFAULT_UI_STYLE
+        )
+        scheme = self.color_scheme()
+        custom_key = None
+        if scheme == CUSTOM_SCHEME_ID:
+            seed = self.custom_seed(theme)
+            custom_key = tuple((k, seed[k]) for k in SCHEME_KEYS)
+        return _resolve_palette(theme, style, scheme, custom_key)
 
     def _report(self, message: str):
         logger.warning(message)
@@ -410,6 +605,10 @@ class Config:
             "default"
             if self.settings.get("ui_style") == "default"
             else DEFAULT_UI_STYLE
+        )
+        self.settings["color_scheme"] = self.color_scheme()
+        self.settings["custom_colors"] = _sanitize_custom_colors(
+            self.settings.get("custom_colors")
         )
         self.settings["topmost"] = bool(self.settings.get("topmost"))
         self.settings["start_in_tray"] = bool(self.settings.get("start_in_tray"))
@@ -1019,6 +1218,317 @@ def _with_alpha(color: QColor, alpha: int) -> QColor:
     return c
 
 
+# ---------------------------------------------------------------------------
+# 配色推导：对比度计算 / 自动校正 / 完整 token 生成
+# ---------------------------------------------------------------------------
+
+
+def _hex_to_rgb(text) -> tuple[int, int, int] | None:
+    if not isinstance(text, str):
+        return None
+    s = text.strip()
+    if s.startswith("#"):
+        s = s[1:]
+    if len(s) == 3:
+        s = "".join(ch * 2 for ch in s)
+    if len(s) != 6:
+        return None
+    try:
+        return int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
+    except ValueError:
+        return None
+
+
+def _normalize_hex(value) -> str | None:
+    """把 #RGB / #RRGGBB / RRGGBB 规范为 #RRGGBB；非法值返回 None。"""
+    rgb = _hex_to_rgb(value)
+    if rgb is None:
+        return None
+    return "#%02X%02X%02X" % rgb
+
+
+def _to_hex(color) -> str:
+    q = _parse_color(color)
+    return "#%02X%02X%02X" % (q.red(), q.green(), q.blue())
+
+
+def _rgba(color, alpha: int) -> str:
+    q = _parse_color(color)
+    return f"rgba({q.red()}, {q.green()}, {q.blue()}, {max(0, min(255, int(alpha)))})"
+
+
+def _linear_channel(v: float) -> float:
+    return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+
+def _relative_luminance(color) -> float:
+    q = _parse_color(color)
+    r = _linear_channel(q.red() / 255.0)
+    g = _linear_channel(q.green() / 255.0)
+    b = _linear_channel(q.blue() / 255.0)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _contrast_ratio(c1, c2) -> float:
+    """WCAG 2.x 对比度（1.0 ~ 21.0）。"""
+    l1 = _relative_luminance(c1)
+    l2 = _relative_luminance(c2)
+    if l1 < l2:
+        l1, l2 = l2, l1
+    return (l1 + 0.05) / (l2 + 0.05)
+
+
+def _color_distance(c1: QColor, c2: QColor) -> int:
+    return abs(c1.red() - c2.red()) + abs(c1.green() - c2.green()) + abs(c1.blue() - c2.blue())
+
+
+def _ensure_contrast(fg, backgrounds, min_ratio: float) -> str:
+    """保证 fg 相对所有 backgrounds 的对比度 ≥ min_ratio。
+
+    不足时朝黑或白做最小幅度混合（取改动更小且能达标的方向），返回 #RRGGBB。
+    """
+    fg_hex = _normalize_hex(fg)
+    if fg_hex is None:
+        return "#000000"
+    bg_hexes = [_normalize_hex(b) or "#000000" for b in backgrounds]
+    if not bg_hexes:
+        return fg_hex
+    fg_q = QColor(fg_hex)
+
+    def worst(col) -> float:
+        return min(_contrast_ratio(col, b) for b in bg_hexes)
+
+    if worst(fg_q) >= min_ratio:
+        return fg_hex
+
+    best: tuple[int, str] | None = None
+    for target in (QColor(255, 255, 255), QColor(0, 0, 0)):
+        if worst(target) < min_ratio:
+            continue
+        lo, hi = 0.0, 1.0
+        for _ in range(18):
+            mid = (lo + hi) / 2.0
+            if worst(_mix_color(fg_q, target, mid)) >= min_ratio:
+                hi = mid
+            else:
+                lo = mid
+        cand_q = _mix_color(fg_q, target, hi)
+        dist = _color_distance(cand_q, fg_q)
+        if best is None or dist < best[0]:
+            best = (dist, _to_hex(cand_q))
+    return best[1] if best is not None else fg_hex
+
+
+def _resolve_primary_pair(primary_raw: str, bg_hex: str) -> tuple[str, str]:
+    """返回 (校正后的主色, 主色上的前景色)：主色相对背景 ≥3:1，前景色相对主色 ≥3:1。"""
+    primary_hex = _ensure_contrast(primary_raw, [bg_hex], 3.0)
+    white = "#FFFFFF"
+    ink = "#11141A"
+    on_primary = (
+        white
+        if _contrast_ratio(white, primary_hex) >= 3.0
+        else ink
+    )
+    return primary_hex, on_primary
+
+
+def _default_custom_colors() -> dict:
+    seeds = BUILTIN_COLOR_SCHEMES[DEFAULT_COLOR_SCHEME]["seeds"]
+    return {mode: dict(seeds[mode]) for mode in ("dark", "light")}
+
+
+def _sanitize_custom_colors(raw) -> dict:
+    """校验持久化的自定义配色：缺失/非法的字段回退为经典色系种子色。"""
+    result = _default_custom_colors()
+    if not isinstance(raw, dict):
+        return result
+    for mode in ("dark", "light"):
+        src = raw.get(mode)
+        if not isinstance(src, dict):
+            continue
+        for key in SCHEME_KEYS:
+            hexv = _normalize_hex(src.get(key))
+            if hexv:
+                result[mode][key] = hexv
+    return result
+
+
+@lru_cache(maxsize=64)
+def _resolve_palette(theme: str, style: str, scheme_id: str, custom_key) -> dict:
+    """解析最终调色板（结果缓存，绘制路径可高频读取）。返回的 dict 视为只读。"""
+    dark = theme == "dark"
+    if style == "default":
+        base = MATERIAL_DARK_COLORS if dark else MATERIAL_LIGHT_COLORS
+    else:
+        base = DARK_COLORS if dark else LIGHT_COLORS
+    if scheme_id == DEFAULT_COLOR_SCHEME:
+        return base
+    if scheme_id == CUSTOM_SCHEME_ID:
+        if custom_key:
+            seeds = dict(custom_key)
+        else:
+            seeds = BUILTIN_COLOR_SCHEMES[DEFAULT_COLOR_SCHEME]["seeds"][theme]
+    else:
+        seeds = BUILTIN_COLOR_SCHEMES[scheme_id]["seeds"][theme]
+    return _derive_palette(base, seeds, scheme_id)
+
+
+def _derive_palette(base: dict, seeds: dict, scheme_id: str) -> dict:
+    """由 6 个种子色推导完整 token 体系。
+
+    - 保留 base 的深浅模式与界面样式（液态玻璃 / 默认主题）结构；
+    - 文字自动保证相对背景、表面 ≥4.5:1，主色相对背景 ≥3:1，主色前景相对主色 ≥3:1；
+    - 派生 hover/pressed/soft、玻璃高光/描边、输入框、轨道、滚动条等全部 token。
+    """
+    dark = base.get("theme") == "dark"
+    liquid = base.get("style") != "default"
+    bg_hex = _normalize_hex(seeds.get("background")) or ("#161820" if dark else "#F2F3F8")
+    surface_hex = _normalize_hex(seeds.get("surface")) or bg_hex
+    text_raw = _normalize_hex(seeds.get("text")) or ("#F5F5F7" if dark else "#1C1C1E")
+    primary_raw = _normalize_hex(seeds.get("primary")) or ("#0A84FF" if dark else "#007AFF")
+    secondary_raw = _normalize_hex(seeds.get("secondary")) or primary_raw
+    border_raw = _normalize_hex(seeds.get("border")) or ("#C8CEDE" if dark else "#3C3C43")
+
+    bg = QColor(bg_hex)
+    surface = QColor(surface_hex)
+    white = QColor(255, 255, 255)
+    black = QColor(0, 0, 0)
+
+    text_hex = _ensure_contrast(text_raw, [bg_hex, surface_hex], 4.5)
+    text = QColor(text_hex)
+    primary_hex, on_primary = _resolve_primary_pair(primary_raw, bg_hex)
+    primary = QColor(primary_hex)
+    secondary_hex = _ensure_contrast(secondary_raw, [bg_hex], 2.0)
+    secondary = QColor(secondary_hex)
+    border = QColor(border_raw)
+
+    subtext_hex = _ensure_contrast(
+        _to_hex(_mix_color(text, bg, 0.34)), [bg_hex, surface_hex], 4.5
+    )
+
+    hover = _mix_color(primary, white, 0.18 if dark else 0.14)
+    if _contrast_ratio(hover, on_primary) < 3.0:
+        hover = _mix_color(primary, white, 0.06)
+    if _contrast_ratio(hover, on_primary) < 3.0:
+        hover = QColor(primary)
+    pressed = _mix_color(primary, black, 0.15)
+    if _contrast_ratio(pressed, on_primary) < 3.0:
+        pressed = _mix_color(primary, black, 0.06)
+    if _contrast_ratio(pressed, on_primary) < 3.0:
+        pressed = QColor(primary)
+
+    base_card = base.get("card")
+    card_alpha = base_card.alpha() if isinstance(base_card, QColor) else (184 if dark else 176)
+
+    palette = dict(base)
+    palette.update(
+        {
+            "scheme": scheme_id,
+            "background": bg_hex,
+            "primary": primary_hex,
+            "primary_hover": _to_hex(hover),
+            "primary_pressed": _to_hex(pressed),
+            "primary_soft": _rgba(primary, 58 if dark else 38),
+            "on_primary": on_primary,
+            "secondary": secondary_hex,
+            "text": text_hex,
+            "subtext": subtext_hex,
+            "surface": surface_hex,
+            "surface_solid": surface_hex,
+            "card": QColor(surface.red(), surface.green(), surface.blue(), card_alpha),
+            "border": _rgba(border, 30 if dark else 28),
+            "border_strong": _rgba(border, 82 if dark else 72),
+            "separator": _rgba(border, 24 if dark else 28),
+            "scroll": _rgba(_mix_color(text, bg, 0.35), 80 if dark else 84),
+            "track_off": _to_hex(_mix_color(surface, text, 0.26 if dark else 0.16)),
+            "shadow": base.get("shadow", QColor(0, 0, 0, 150)),
+        }
+    )
+
+    if liquid:
+        if dark:
+            palette.update(
+                {
+                    "glass_top": _rgba(_mix_color(_mix_color(bg, white, 0.14), primary, 0.08), 152),
+                    "glass_bottom": _rgba(_mix_color(bg, black, 0.26), 184),
+                    "glass_sheen": _rgba(_mix_color(primary, white, 0.52), 46),
+                    "glass_border_hi": _rgba(_mix_color(white, primary, 0.08), 132),
+                    "glass_border_lo": _rgba(_mix_color(white, primary, 0.22), 20),
+                    "glass_inner_shadow": _rgba(black, 104),
+                    "card_sheen": 34,
+                    "panel_alpha": _rgba(_mix_color(bg, primary, 0.04), 176),
+                    "surface_alpha": _rgba(white, 18),
+                    "surface_hover_alpha": _rgba(white, 40),
+                    "surface_hover": _rgba(white, 44),
+                    "surface_active": _rgba(white, 54),
+                    "input": _rgba(_mix_color(white, primary, 0.05), 18),
+                    "input_focus": _rgba(_mix_color(white, primary, 0.05), 34),
+                }
+            )
+        else:
+            palette.update(
+                {
+                    "glass_top": _rgba(_mix_color(white, bg, 0.18), 190),
+                    "glass_bottom": _rgba(
+                        _mix_color(_mix_color(bg, white, 0.50), primary, 0.03), 156
+                    ),
+                    "glass_sheen": _rgba(_mix_color(white, secondary, 0.05), 235),
+                    "glass_border_hi": _rgba(_mix_color(white, primary, 0.05), 246),
+                    "glass_border_lo": _rgba(_mix_color(white, primary, 0.08), 118),
+                    "glass_inner_shadow": _rgba(text, 36),
+                    "card_sheen": 150,
+                    "panel_alpha": _rgba(_mix_color(white, bg, 0.25), 178),
+                    "surface_alpha": _rgba(_mix_color(white, bg, 0.15), 152),
+                    "surface_hover_alpha": _rgba(white, 228),
+                    "surface_hover": _rgba(text, 24),
+                    "surface_active": _rgba(text, 40),
+                    "input": _rgba(_mix_color(text, surface, 0.35), 20),
+                    "input_focus": _rgba(white, 236),
+                }
+            )
+    elif dark:
+        panel = _rgba(_mix_color(bg, primary, 0.04), 208)
+        palette.update(
+            {
+                "glass_top": panel,
+                "glass_bottom": panel,
+                "glass_sheen": "rgba(255, 255, 255, 0)",
+                "glass_border_hi": _rgba(border, 24),
+                "glass_border_lo": _rgba(border, 24),
+                "glass_inner_shadow": "rgba(0, 0, 0, 0)",
+                "card_sheen": 0,
+                "panel_alpha": panel,
+                "surface_alpha": _rgba(_mix_color(surface, bg, 0.10), 204),
+                "surface_hover_alpha": _rgba(_mix_color(surface, text, 0.08), 224),
+                "surface_hover": _to_hex(_mix_color(surface, text, 0.10)),
+                "surface_active": _to_hex(_mix_color(surface, text, 0.18)),
+                "input": _to_hex(_mix_color(bg, black, 0.14)),
+                "input_focus": _to_hex(_mix_color(surface, text, 0.05)),
+            }
+        )
+    else:
+        panel = _rgba(_mix_color(white, bg, 0.30), 224)
+        palette.update(
+            {
+                "glass_top": panel,
+                "glass_bottom": panel,
+                "glass_sheen": "rgba(255, 255, 255, 0)",
+                "glass_border_hi": _rgba(border, 22),
+                "glass_border_lo": _rgba(border, 22),
+                "glass_inner_shadow": "rgba(0, 0, 0, 0)",
+                "card_sheen": 0,
+                "panel_alpha": panel,
+                "surface_alpha": _rgba(_mix_color(white, bg, 0.12), 218),
+                "surface_hover_alpha": _rgba(_mix_color(surface, text, 0.05), 240),
+                "surface_hover": _to_hex(_mix_color(surface, text, 0.06)),
+                "surface_active": _to_hex(_mix_color(surface, text, 0.12)),
+                "input": _to_hex(_mix_color(surface, white, 0.80)),
+                "input_focus": _to_hex(_mix_color(surface, white, 0.92)),
+            }
+        )
+    return palette
+
+
 def _paint_glass_surface(
     p: QPainter,
     path: QPainterPath,
@@ -1149,7 +1659,8 @@ def _paint_glass_circle(
     if danger and hover > 0:
         base_fill = _mix_color(base_fill, _parse_color(c["danger"]), hover)
         border = _mix_color(border, _parse_color(c["danger"]), hover)
-        fg = _mix_color(_parse_color(c["text"]), _parse_color(c["on_primary"]), hover)
+        # 危险态始终过渡到白色图标（与 on_primary 的明暗无关）
+        fg = _mix_color(_parse_color(c["text"]), QColor(255, 255, 255), hover)
         sheen_alpha = 56.0 * (1.0 - 0.6 * hover)
 
     p.fillPath(path, QBrush(base_fill))
@@ -1176,11 +1687,15 @@ def _draw_app_logo(p: QPainter, rect: QRectF, colors: dict) -> None:
         # 原版默认主题：纯色圆角方块 + 白色对勾
         p.fillPath(path, QBrush(primary))
     else:
+        # 主色 → 辅助色的双色渐变，底部略压暗增加玻璃厚度感
+        secondary = _parse_color(colors.get("secondary") or colors["primary"])
         top = _mix_color(primary, QColor(255, 255, 255), 0.30)
-        bottom = _mix_color(primary, QColor(0, 30, 90), 0.22)
+        bottom = _mix_color(
+            _mix_color(primary, secondary, 0.55), QColor(4, 18, 54), 0.14
+        )
         grad = QLinearGradient(rect.topLeft(), rect.bottomLeft())
         grad.setColorAt(0.0, top)
-        grad.setColorAt(0.55, primary)
+        grad.setColorAt(0.5, primary)
         grad.setColorAt(1.0, bottom)
         p.fillPath(path, QBrush(grad))
         p.save()
@@ -1748,7 +2263,7 @@ class FAB(QAbstractButton):
             # 危险态过渡时前景色同步切到白色
             if self._danger_hover and hover > 0:
                 fg = _mix_color(
-                    _parse_color(c["text"]), _parse_color(c["on_primary"]), hover
+                    _parse_color(c["text"]), QColor(255, 255, 255), hover
                 )
             elif self._danger_hover:
                 fg = _parse_color(c["text"])
@@ -3050,6 +3565,220 @@ class MainPanel(RoundedPanel):
 
 
 # ---------------------------------------------------------------------------
+# 配色方案选择控件
+# ---------------------------------------------------------------------------
+
+
+class SchemeCard(QAbstractButton):
+    """配色方案卡片：用该色系的背景/主色/辅助色/表面色/文字色绘制迷你预览。"""
+
+    def __init__(self, scheme_id: str, color_provider, seed_provider, parent=None):
+        super().__init__(parent)
+        self.scheme_id = scheme_id
+        self._provider = color_provider
+        self._seed_provider = seed_provider
+        self._hover = False
+        self.setCheckable(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedHeight(62)
+        self.setMinimumWidth(84)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        spec = BUILTIN_COLOR_SCHEMES.get(scheme_id)
+        if spec:
+            self.setToolTip(f"{spec['name']}：{spec['desc']}")
+        else:
+            self.setToolTip("自定义颜色：主色、辅助色、背景、表面、文字、边框均可自由调整")
+
+    def _set_hover(self, value: bool):
+        if self._hover != value:
+            self._hover = value
+            self.update()
+
+    def enterEvent(self, event):
+        self._set_hover(True)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._set_hover(False)
+        super().leaveEvent(event)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        c = self._provider()
+        seeds = self._seed_provider(self.scheme_id)
+        w, h = self.width(), self.height()
+        if w <= 8 or h <= 8:
+            p.end()
+            return
+        selected = self.isChecked()
+        hovered = self._hover and self.isEnabled()
+
+        bg_hex = _normalize_hex(seeds.get("background")) or "#111318"
+        surface_hex = _normalize_hex(seeds.get("surface")) or bg_hex
+        text_hex = _ensure_contrast(
+            seeds.get("text") or "#FFFFFF", [bg_hex, surface_hex], 4.5
+        )
+        primary_hex = _normalize_hex(seeds.get("primary")) or "#0A84FF"
+        accent_hex = _ensure_contrast(primary_hex, [bg_hex], 3.0)
+        bg = QColor(bg_hex)
+        surface = QColor(surface_hex)
+        primary = QColor(_ensure_contrast(primary_hex, [bg_hex], 3.0))
+        secondary = QColor(
+            _ensure_contrast(
+                seeds.get("secondary") or primary_hex, [bg_hex], 2.0
+            )
+        )
+        cur_border = _parse_color(c.get("border", "rgba(128, 128, 128, 60)"))
+
+        rect = QRectF(1.25, 1.25, w - 2.5, h - 2.5)
+        path = QPainterPath()
+        path.addRoundedRect(rect, 12.0, 12.0)
+        p.fillPath(path, QBrush(bg))
+
+        # 迷你界面示意：主色/辅助色圆点 + 右侧表面色小卡片
+        p.save()
+        p.setClipPath(path)
+        d = 13.0
+        cy = 15.0
+        p.setPen(QPen(_with_alpha(cur_border, 150), 1.0))
+        p.setBrush(QBrush(primary))
+        p.drawEllipse(QRectF(10.0, cy - d / 2.0, d, d))
+        p.setBrush(QBrush(secondary))
+        p.drawEllipse(QRectF(10.0 + d * 0.68, cy - d / 2.0, d, d))
+        pill_w = max(22.0, min(44.0, w * 0.30))
+        pill = QRectF(w - 10.0 - pill_w, 8.0, pill_w, 14.0)
+        pill_path = QPainterPath()
+        pill_path.addRoundedRect(pill, 7.0, 7.0)
+        p.setPen(QPen(_with_alpha(cur_border, 130), 1.0))
+        p.setBrush(QBrush(_with_alpha(surface, 245)))
+        p.drawPath(pill_path)
+        p.restore()
+
+        font = QFont(self.font())
+        font.setPixelSize(11)
+        font.setWeight(QFont.Weight.DemiBold)
+        p.setFont(font)
+        p.setPen(QPen(QColor(text_hex)))
+        name = COLOR_SCHEME_LABELS.get(self.scheme_id, self.scheme_id)
+        p.drawText(
+            QRectF(10.0, 28.0, w - 20.0, h - 32.0),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            name,
+        )
+
+        if selected:
+            _draw_vector_icon(
+                p, "check", QRectF(w - 25.0, h - 23.0, 14.0, 14.0), QColor(accent_hex)
+            )
+            p.setPen(QPen(_parse_color(c["primary"]), 2.0))
+        else:
+            p.setPen(
+                QPen(
+                    _parse_color(c["border_strong"]) if hovered else cur_border,
+                    1.5 if hovered else 1.0,
+                )
+            )
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(path)
+        p.end()
+
+
+class ColorField(QAbstractButton):
+    """单个自定义颜色变量：色块 + 名称 + 十六进制值，点击弹出取色器。"""
+
+    def __init__(self, key: str, color_provider, value_provider, parent=None):
+        super().__init__(parent)
+        self.key = key
+        self._provider = color_provider
+        self._value_provider = value_provider
+        self._hover = False
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedHeight(38)
+        self.setMinimumWidth(118)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setToolTip(f"点击修改{SCHEME_FIELD_LABELS.get(key, key)}")
+
+    def _set_hover(self, value: bool):
+        if self._hover != value:
+            self._hover = value
+            self.update()
+
+    def enterEvent(self, event):
+        self._set_hover(True)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._set_hover(False)
+        super().leaveEvent(event)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        c = self._provider()
+        raw = self._value_provider(self.key)
+        w, h = self.width(), self.height()
+        if w <= 16 or h <= 8:
+            p.end()
+            return
+        hovered = self._hover and self.isEnabled()
+        rect = QRectF(0.5, 0.5, w - 1.0, h - 1.0)
+        path = QPainterPath()
+        path.addRoundedRect(rect, 10.0, 10.0)
+        fill = _mix_color(
+            _parse_color(c["surface_alpha"]),
+            _parse_color(c["surface_hover_alpha"]),
+            0.65 if hovered else 0.0,
+        )
+        if c.get("style") == "default":
+            fill = _parse_color(c["surface_solid"])
+        p.fillPath(path, QBrush(fill))
+        border = _parse_color(c["border_strong"] if hovered else c["border"])
+        p.setPen(QPen(border, 1.0))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(path)
+
+        sw = 18.0
+        sx = 9.0
+        sy = (h - sw) / 2.0
+        swatch = QRectF(sx + 0.5, sy + 0.5, sw - 1.0, sw - 1.0)
+        swatch_path = QPainterPath()
+        swatch_path.addRoundedRect(swatch, 6.0, 6.0)
+        p.fillPath(swatch_path, QBrush(_parse_color(raw or "#000000")))
+        p.setPen(QPen(_parse_color(c["border_strong"]), 1.0))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(swatch_path)
+
+        label_font = QFont(self.font())
+        label_font.setPixelSize(12)
+        label_font.setWeight(QFont.Weight.Medium)
+        p.setFont(label_font)
+        p.setPen(QPen(_parse_color(c["text"])))
+        lx = sx + sw + 8.0
+        p.drawText(
+            QRectF(lx, 0.0, max(10.0, w - lx - 62.0), h),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            SCHEME_FIELD_LABELS.get(self.key, self.key),
+        )
+
+        hex_font = QFont(self.font())
+        hex_font.setFamilies(["Consolas", "Cascadia Mono", "Courier New"])
+        hex_font.setPixelSize(11)
+        p.setFont(hex_font)
+        p.setPen(QPen(_parse_color(c["subtext"])))
+        p.drawText(
+            QRectF(w - 64.0, 0.0, 56.0, h),
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+            str(raw or ""),
+        )
+        p.end()
+
+
+# ---------------------------------------------------------------------------
 # 设置面板
 # ---------------------------------------------------------------------------
 
@@ -3127,6 +3856,78 @@ class SettingsPanel(RoundedPanel):
             self._on_close_tray_changed, window.cfg.settings.get("close_to_tray")
         )
 
+        # ---- 配色方案：5 套内置色系 + 自定义 ----
+        self._scheme_cards: dict[str, SchemeCard] = {}
+        self._scheme_box = QWidget()
+        self._scheme_box.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        sb = QVBoxLayout(self._scheme_box)
+        sb.setContentsMargins(2, 8, 2, 8)
+        sb.setSpacing(8)
+        scheme_head = QHBoxLayout()
+        scheme_head.setContentsMargins(0, 0, 0, 0)
+        scheme_head.setSpacing(8)
+        scheme_head.addWidget(self._row_label("配色方案"), 0, Qt.AlignmentFlag.AlignVCenter)
+        scheme_head.addStretch(1)
+        self._scheme_value = QLabel(COLOR_SCHEME_LABELS[window.cfg.color_scheme()])
+        self._scheme_value.setObjectName("opacityValue")
+        scheme_head.addWidget(self._scheme_value, 0, Qt.AlignmentFlag.AlignVCenter)
+        sb.addLayout(scheme_head)
+        sgrid = QGridLayout()
+        sgrid.setContentsMargins(0, 0, 0, 0)
+        sgrid.setHorizontalSpacing(8)
+        sgrid.setVerticalSpacing(8)
+        for idx, sid in enumerate(COLOR_SCHEME_IDS):
+            card = SchemeCard(sid, self._provider, self._scheme_seeds)
+            card.clicked.connect(lambda checked=False, s=sid: self._on_scheme_clicked(s))
+            self._scheme_cards[sid] = card
+            sgrid.addWidget(card, idx // 3, idx % 3)
+        for col in range(3):
+            sgrid.setColumnStretch(col, 1)
+        sb.addLayout(sgrid)
+
+        # ---- 自定义配色编辑器（选中「自定义」时展开）----
+        self._custom_editor = QWidget()
+        self._custom_editor.setAttribute(
+            Qt.WidgetAttribute.WA_TranslucentBackground, True
+        )
+        ce = QVBoxLayout(self._custom_editor)
+        ce.setContentsMargins(2, 8, 2, 8)
+        ce.setSpacing(8)
+        chead = QHBoxLayout()
+        chead.setContentsMargins(0, 0, 0, 0)
+        chead.setSpacing(8)
+        self._custom_mode_label = QLabel("自定义颜色")
+        self._custom_mode_label.setObjectName("groupTitle")
+        self._reset_custom_btn = QPushButton("恢复默认")
+        self._reset_custom_btn.setObjectName("linkButton")
+        self._reset_custom_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._reset_custom_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._reset_custom_btn.clicked.connect(self._on_reset_custom)
+        chead.addWidget(self._custom_mode_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        chead.addStretch(1)
+        chead.addWidget(self._reset_custom_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        ce.addLayout(chead)
+        cgrid = QGridLayout()
+        cgrid.setContentsMargins(0, 0, 0, 0)
+        cgrid.setHorizontalSpacing(8)
+        cgrid.setVerticalSpacing(8)
+        self._color_fields: dict[str, ColorField] = {}
+        for idx, key in enumerate(SCHEME_KEYS):
+            field = ColorField(key, self._provider, self._custom_value)
+            field.clicked.connect(
+                lambda checked=False, k=key: self._pick_custom_color(k)
+            )
+            self._color_fields[key] = field
+            cgrid.addWidget(field, idx // 2, idx % 2)
+        cgrid.setColumnStretch(0, 1)
+        cgrid.setColumnStretch(1, 1)
+        ce.addLayout(cgrid)
+        self._contrast_note = QLabel("")
+        self._contrast_note.setObjectName("contrastNote")
+        self._contrast_note.setWordWrap(True)
+        ce.addWidget(self._contrast_note)
+        self._custom_editor.setVisible(window.cfg.color_scheme() == CUSTOM_SCHEME_ID)
+
         # ---- 滑块 ----
         self._opacity_value = QLabel(f"{int(window.cfg.settings.get('opacity'))}%")
         self._opacity_value.setObjectName("opacityValue")
@@ -3170,6 +3971,8 @@ class SettingsPanel(RoundedPanel):
             body, self._make_switch_row("液态玻璃主题", self._ui_style_switch), True
         )
         self._add_row(body, self._make_switch_row("深色模式", self._theme_switch))
+        self._add_row(body, self._scheme_box)
+        self._custom_editor_sep = self._add_row(body, self._custom_editor)
         self._add_row(body, self._make_switch_row("显示顶部信息栏", self._topbar_switch))
         self._add_row(
             body,
@@ -3250,6 +4053,7 @@ class SettingsPanel(RoundedPanel):
         return wrap, body
 
     def _add_row(self, body: QVBoxLayout, row: QWidget, first: bool = False):
+        sep_wrap = None
         if not first:
             sep_wrap = QWidget()
             sep_wrap.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
@@ -3263,6 +4067,7 @@ class SettingsPanel(RoundedPanel):
             self._separators.append(sep_wrap)
             body.addWidget(sep_wrap)
         body.addWidget(row)
+        return sep_wrap
 
     @staticmethod
     def _row_label(text: str) -> QLabel:
@@ -3325,10 +4130,12 @@ class SettingsPanel(RoundedPanel):
     def apply_style(self):
         """按当前界面主题切换设置页外观：液态玻璃分组卡片 ↔ 默认主题平铺列表。"""
         default = self._win.cfg.colors.get("style") == "default"
+        custom_active = self._win.cfg.color_scheme() == CUSTOM_SCHEME_ID
         for label in self._group_titles:
             label.setVisible(not default)
         for sep in self._separators:
-            sep.setVisible(not default)
+            focus = sep is not self._custom_editor_sep or custom_active
+            sep.setVisible(not default and focus)
         if default:
             self._back_btn.set_icon("close")
             self._back_btn.configure_style("plain", False)
@@ -3374,6 +4181,86 @@ class SettingsPanel(RoundedPanel):
         self._radius_value.setText(f"{int(cfg.settings.get('corner_radius'))}px")
         self._show_hotkey_edit.set_hotkey(cfg.settings.get("show_hotkey"))
         self._new_hotkey_edit.set_hotkey(cfg.settings.get("new_todo_hotkey"))
+        self._sync_scheme_ui()
+
+    # ---- 配色方案 ----
+    def _scheme_seeds(self, scheme_id: str) -> dict:
+        cfg = self._win.cfg
+        mode = cfg.theme_mode()
+        if scheme_id == CUSTOM_SCHEME_ID:
+            return cfg.custom_seed(mode)
+        spec = BUILTIN_COLOR_SCHEMES.get(scheme_id)
+        if spec is None:
+            return BUILTIN_COLOR_SCHEMES[DEFAULT_COLOR_SCHEME]["seeds"][mode]
+        return spec["seeds"][mode]
+
+    def _custom_value(self, key: str) -> str:
+        return self._win.cfg.custom_seed().get(key, "#000000")
+
+    def _on_scheme_clicked(self, scheme_id: str):
+        self._win.set_color_scheme(scheme_id)
+        self._sync_scheme_ui()
+
+    def _on_reset_custom(self):
+        self._win.reset_custom_colors()
+
+    def _pick_custom_color(self, key: str):
+        label = SCHEME_FIELD_LABELS.get(key, key)
+        current = _parse_color(self._custom_value(key))
+        color = QColorDialog.getColor(current, self, f"选择{label}")
+        if color.isValid():
+            self._win.set_custom_color(key, color.name())
+
+    def _sync_scheme_ui(self):
+        cfg = self._win.cfg
+        scheme = cfg.color_scheme()
+        for sid, card in self._scheme_cards.items():
+            card.blockSignals(True)
+            card.setChecked(sid == scheme)
+            card.blockSignals(False)
+            card.update()
+        self._scheme_value.setText(COLOR_SCHEME_LABELS.get(scheme, scheme))
+        show_custom = scheme == CUSTOM_SCHEME_ID
+        self._custom_editor.setVisible(show_custom)
+        if self._custom_editor_sep is not None:
+            self._custom_editor_sep.setVisible(show_custom)
+        mode_text = "深色" if cfg.theme_mode() == "dark" else "浅色"
+        self._custom_mode_label.setText(f"自定义颜色 · {mode_text}模式")
+        for field in self._color_fields.values():
+            field.update()
+        self._refresh_contrast_note()
+
+    def _refresh_contrast_note(self):
+        cfg = self._win.cfg
+        c = cfg.colors
+        if cfg.color_scheme() != CUSTOM_SCHEME_ID or "background" not in c:
+            self._contrast_note.setText("")
+            return
+        bg = c["background"]
+        surface = c.get("surface", bg)
+        text_ratio = min(
+            _contrast_ratio(c["text"], bg), _contrast_ratio(c["text"], surface)
+        )
+        primary_ratio = _contrast_ratio(c["primary"], bg)
+        button_ratio = _contrast_ratio(c["on_primary"], c["primary"])
+        raw = cfg.custom_seed()
+        adjusted = []
+        if _normalize_hex(raw.get("text")) != _normalize_hex(c["text"]):
+            adjusted.append("文字色")
+        if _normalize_hex(raw.get("primary")) != _normalize_hex(c["primary"]):
+            adjusted.append("主色")
+        if _normalize_hex(raw.get("secondary")) != _normalize_hex(c["secondary"]):
+            adjusted.append("辅助色")
+        lines = [
+            f"对比度 · 文字 {text_ratio:.1f}:1 · 主色 {primary_ratio:.1f}:1 · 按钮 {button_ratio:.1f}:1"
+        ]
+        if adjusted:
+            lines.append(
+                f"已自动微调{'、'.join(adjusted)}以保证可读性（文字 ≥ 4.5:1，主色与按钮 ≥ 3:1）"
+            )
+        else:
+            lines.append("满足 WCAG AA：文字 ≥ 4.5:1，主色与按钮 ≥ 3:1")
+        self._contrast_note.setText("\n".join(lines))
 
     # ---- 设置回调 ----
     def _on_ui_style_changed(self, checked: bool):
@@ -3566,6 +4453,25 @@ def build_qss(c: dict) -> str:
         font-size: 11px;
         padding: 2px 0;
     }}
+    QPushButton#linkButton {{
+        background-color: {c['primary_soft']};
+        border: none;
+        color: {c['primary_hover']};
+        font-size: 12px;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 8px;
+    }}
+    QPushButton#linkButton:hover {{
+        background-color: {c['primary']};
+        color: {c['on_primary']};
+    }}
+    QLabel#contrastNote {{
+        color: {c['subtext']};
+        font-size: 11px;
+        line-height: 1.5;
+        padding: 0 2px;
+    }}
     QSlider {{
         background: transparent;
     }}
@@ -3575,7 +4481,7 @@ def build_qss(c: dict) -> str:
         border-radius: 2px;
     }}
     QSlider::sub-page:horizontal {{
-        background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {c['primary']}, stop:1 {c['primary_hover']});
+        background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {c['primary']}, stop:1 {c.get('secondary', c['primary_hover'])});
         border-radius: 2px;
     }}
     QSlider::add-page:horizontal {{
@@ -3758,7 +4664,7 @@ class MainWindow(QWidget):
         self._tray_notice_shown = False
         self._tray_available = False
         self._tray: QSystemTrayIcon | None = None
-        self._tray_theme: str | None = None
+        self._tray_theme: object | None = None
         self._page_fade_anim: QPropertyAnimation | None = None
         self._animate_next_row = False
         self._toast: Toast | None = None
@@ -3953,6 +4859,59 @@ class MainWindow(QWidget):
         self.cfg.save_settings()
         self.apply_theme()
         self._show_toast(f"已切换为{UI_STYLE_LABELS[style]}")
+
+    def set_color_scheme(self, scheme_id: str):
+        """切换配色方案：5 套内置色系或「自定义」。"""
+        if scheme_id not in COLOR_SCHEME_IDS:
+            return
+        cfg = self.cfg
+        prev = cfg.color_scheme()
+        if scheme_id == prev:
+            self.apply_theme()
+            return
+        if scheme_id == CUSTOM_SCHEME_ID:
+            cfg.ensure_custom_from(prev)
+        cfg.settings["color_scheme"] = scheme_id
+        cfg.save_settings()
+        self.apply_theme()
+        self._show_toast(f"已切换配色：{COLOR_SCHEME_LABELS[scheme_id]}")
+
+    def set_custom_color(self, key: str, value: str):
+        """覆盖自定义配色中的单个颜色变量（仅当前深浅模式），立即生效并落盘。"""
+        if key not in SCHEME_KEYS:
+            return
+        hexv = _normalize_hex(value)
+        if hexv is None:
+            return
+        cfg = self.cfg
+        mode = cfg.theme_mode()
+        seed = cfg.custom_seed(mode)
+        if seed.get(key) == hexv and cfg.color_scheme() == CUSTOM_SCHEME_ID:
+            return
+        seed[key] = hexv
+        data = cfg.settings.get("custom_colors")
+        if not isinstance(data, dict):
+            data = _default_custom_colors()
+        data[mode] = seed
+        cfg.settings["custom_colors"] = data
+        cfg.settings["color_scheme"] = CUSTOM_SCHEME_ID
+        cfg.save_settings()
+        self.apply_theme()
+
+    def reset_custom_colors(self):
+        """把当前深浅模式的自定义配色恢复为经典色系默认值。"""
+        cfg = self.cfg
+        mode = cfg.theme_mode()
+        data = cfg.settings.get("custom_colors")
+        if not isinstance(data, dict):
+            data = _default_custom_colors()
+        data[mode] = dict(
+            BUILTIN_COLOR_SCHEMES[DEFAULT_COLOR_SCHEME]["seeds"][mode]
+        )
+        cfg.settings["custom_colors"] = data
+        cfg.save_settings()
+        self.apply_theme()
+        self._show_toast("已恢复默认自定义颜色")
 
     # -------------------------------------------------------------- 设置
     def set_setting(self, key: str, value):
@@ -4341,9 +5300,19 @@ class MainWindow(QWidget):
     def _sync_tray(self):
         if self._tray is None:
             return
-        if self._tray_theme != self.cfg.settings.get("theme"):
+        signature = (
+            self.cfg.settings.get("theme"),
+            self.cfg.settings.get("ui_style", DEFAULT_UI_STYLE),
+            self.cfg.color_scheme(),
+            json.dumps(
+                self.cfg.settings.get("custom_colors", {}),
+                sort_keys=True,
+                ensure_ascii=False,
+            ),
+        )
+        if self._tray_theme != signature:
             self._tray.setIcon(_make_icon(self.cfg.colors))
-            self._tray_theme = self.cfg.settings.get("theme")
+            self._tray_theme = signature
         self._tray_topmost_action.blockSignals(True)
         self._tray_topmost_action.setChecked(bool(self.cfg.settings.get("topmost")))
         self._tray_topmost_action.blockSignals(False)
