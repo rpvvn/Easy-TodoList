@@ -91,7 +91,7 @@ from PySide6.QtNetwork import (
 APP_ID = "Easy-TodoList.App"
 APP_NAME = "Easy-TodoList"
 APP_DISPLAY_NAME = "Easy-TodoList"
-APP_VERSION = "1.7.0"
+APP_VERSION = "1.8.0"
 
 logger = logging.getLogger(APP_NAME)
 
