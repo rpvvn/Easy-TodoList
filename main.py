@@ -2,11 +2,11 @@
 """
 Easy-TodoList —— 桌面悬浮待办小组件。
 
-视觉语言：iOS 液态玻璃（Liquid Glass）——半透明渐变玻璃底、顶部镜面高光、
-渐变描边与弹性微交互；配合系统 Acrylic 模糊透出桌面壁纸。
+视觉语言：简约现代（Material / Apple HIG）——干净平实的圆角面板、克制的阴影、
+统一的色彩系统与弹性微交互；配合系统 Acrylic 模糊透出桌面壁纸。
 
 界面结构（单窗口，上下两个圆角悬浮面板）：
-- 顶部信息栏：应用 Logo + 「N个待办事项」计数，右侧蓝色渐变加号添加按钮、玻璃齿轮设置按钮；
+- 顶部信息栏：应用 Logo + 「N个待办事项」计数，右侧加号添加按钮、齿轮设置按钮；
 - 下方主内容面板：「全部待办」标题、内嵌玻璃输入框、待办列表（点击标记完成）、
   空列表插画；右下角对勾（全部完成）/ 叉号（清除已完成）悬浮按钮。
 
@@ -128,94 +128,10 @@ WINDOW_OUTER_MARGIN = 0
 
 
 # ---------------------------------------------------------------------------
-# 颜色系统（iOS 液态玻璃 Liquid Glass：半透明渐变底 + 镜面高光 + 渐变描边）
+# 颜色系统（简约现代：平实圆角面板 + 克制的层次与描边）
 # ---------------------------------------------------------------------------
 
 DARK_COLORS = {
-    "theme": "dark",
-    "style": "liquid",
-    "background": "#161820",
-    "card": QColor(22, 24, 32, 184),
-    "text": "#F5F5F7",
-    "subtext": "#9C9CA8",
-    "input": "rgba(255, 255, 255, 18)",
-    "input_focus": "rgba(255, 255, 255, 34)",
-    "surface": "#1F222C",
-    "surface_hover": "rgba(255, 255, 255, 34)",
-    "surface_active": "rgba(255, 255, 255, 54)",
-    "surface_solid": "#1C1F29",
-    "surface_alpha": "rgba(255, 255, 255, 18)",
-    "surface_hover_alpha": "rgba(255, 255, 255, 40)",
-    "panel_alpha": "rgba(26, 28, 38, 168)",
-    # 液态玻璃专用 token
-    "glass_top": "rgba(52, 58, 78, 150)",
-    "glass_bottom": "rgba(17, 19, 27, 178)",
-    "glass_sheen": "rgba(150, 185, 255, 46)",
-    "glass_border_hi": "rgba(255, 255, 255, 132)",
-    "glass_border_lo": "rgba(255, 255, 255, 18)",
-    "glass_inner_shadow": "rgba(0, 0, 0, 104)",
-    "card_sheen": 34,
-    "border": "rgba(255, 255, 255, 26)",
-    "border_strong": "rgba(255, 255, 255, 62)",
-    "separator": "rgba(255, 255, 255, 22)",
-    "primary": "#0A84FF",
-    "primary_hover": "#409CFF",
-    "primary_pressed": "#0070E0",
-    "primary_soft": "rgba(10, 132, 255, 58)",
-    "on_primary": "#FFFFFF",
-    "secondary": "#5E5CE6",
-    "track_off": "#48484A",
-    "scroll": "rgba(255, 255, 255, 76)",
-    "danger": "#FF453A",
-    "danger_soft": "rgba(255, 69, 58, 52)",
-    "success": "#30D158",
-    "shadow": QColor(0, 0, 0, 150),
-}
-
-LIGHT_COLORS = {
-    "theme": "light",
-    "style": "liquid",
-    "background": "#F2F3F8",
-    "card": QColor(250, 251, 255, 176),
-    "text": "#1C1C1E",
-    "subtext": "#6E6E73",
-    "input": "rgba(118, 118, 128, 18)",
-    "input_focus": "rgba(255, 255, 255, 235)",
-    "surface": "#F2F2F7",
-    "surface_hover": "rgba(60, 60, 67, 24)",
-    "surface_active": "rgba(60, 60, 67, 40)",
-    "surface_solid": "#FFFFFF",
-    "surface_alpha": "rgba(255, 255, 255, 150)",
-    "surface_hover_alpha": "rgba(255, 255, 255, 225)",
-    "panel_alpha": "rgba(250, 251, 255, 168)",
-    # 液态玻璃专用 token
-    "glass_top": "rgba(255, 255, 255, 188)",
-    "glass_bottom": "rgba(240, 243, 250, 152)",
-    "glass_sheen": "rgba(255, 255, 255, 235)",
-    "glass_border_hi": "rgba(255, 255, 255, 245)",
-    "glass_border_lo": "rgba(255, 255, 255, 110)",
-    "glass_inner_shadow": "rgba(60, 60, 67, 40)",
-    "card_sheen": 150,
-    "border": "rgba(60, 60, 67, 26)",
-    "border_strong": "rgba(60, 60, 67, 56)",
-    "separator": "rgba(60, 60, 67, 30)",
-    "primary": "#007AFF",
-    "primary_hover": "#2E90FF",
-    "primary_pressed": "#0062CC",
-    "primary_soft": "rgba(0, 122, 255, 38)",
-    "on_primary": "#FFFFFF",
-    "secondary": "#5856D6",
-    "track_off": "#D1D1D6",
-    "scroll": "rgba(60, 60, 67, 86)",
-    "danger": "#FF3B30",
-    "danger_soft": "rgba(255, 59, 48, 34)",
-    "success": "#34C759",
-    "shadow": QColor(32, 40, 80, 80),
-}
-
-# 原版「默认主题」配色（v1.5.1 及更早版本的 Material 风格）完整保留，
-# 供主题切换使用；额外补齐新版控件所需的 token，保证两套主题可无缝切换。
-MATERIAL_DARK_COLORS = {
     "theme": "dark",
     "style": "default",
     "background": "#1C1F28",
@@ -255,7 +171,7 @@ MATERIAL_DARK_COLORS = {
     "shadow": QColor(0, 0, 0, 150),
 }
 
-MATERIAL_LIGHT_COLORS = {
+LIGHT_COLORS = {
     "theme": "light",
     "style": "default",
     "background": "#FCFDFF",
@@ -438,13 +354,8 @@ COLOR_SCHEME_LABELS[CUSTOM_SCHEME_ID] = "自定义"
 # 配置与存储
 # ---------------------------------------------------------------------------
 
-UI_STYLES = ("default", "liquid")
-DEFAULT_UI_STYLE = "liquid"
-UI_STYLE_LABELS = {"default": "默认主题", "liquid": "液态玻璃"}
-
 DEFAULT_SETTINGS = {
     "theme": "dark",
-    "ui_style": DEFAULT_UI_STYLE,
     "color_scheme": DEFAULT_COLOR_SCHEME,
     "custom_colors": {},
     "opacity": 100,
@@ -543,17 +454,12 @@ class Config:
     @property
     def colors(self) -> dict:
         theme = self.theme_mode()
-        style = (
-            "default"
-            if self.settings.get("ui_style") == "default"
-            else DEFAULT_UI_STYLE
-        )
         scheme = self.color_scheme()
         custom_key = None
         if scheme == CUSTOM_SCHEME_ID:
             seed = self.custom_seed(theme)
             custom_key = tuple((k, seed[k]) for k in SCHEME_KEYS)
-        return _resolve_palette(theme, style, scheme, custom_key)
+        return _resolve_palette(theme, scheme, custom_key)
 
     def _report(self, message: str):
         logger.warning(message)
@@ -601,11 +507,7 @@ class Config:
         self.settings["theme"] = (
             "dark" if self.settings.get("theme") != "light" else "light"
         )
-        self.settings["ui_style"] = (
-            "default"
-            if self.settings.get("ui_style") == "default"
-            else DEFAULT_UI_STYLE
-        )
+        self.settings.pop("ui_style", None)  # 液态玻璃主题已移除，清理旧配置
         self.settings["color_scheme"] = self.color_scheme()
         self.settings["custom_colors"] = _sanitize_custom_colors(
             self.settings.get("custom_colors")
@@ -1354,13 +1256,10 @@ def _sanitize_custom_colors(raw) -> dict:
 
 
 @lru_cache(maxsize=64)
-def _resolve_palette(theme: str, style: str, scheme_id: str, custom_key) -> dict:
+def _resolve_palette(theme: str, scheme_id: str, custom_key) -> dict:
     """解析最终调色板（结果缓存，绘制路径可高频读取）。返回的 dict 视为只读。"""
     dark = theme == "dark"
-    if style == "default":
-        base = MATERIAL_DARK_COLORS if dark else MATERIAL_LIGHT_COLORS
-    else:
-        base = DARK_COLORS if dark else LIGHT_COLORS
+    base = DARK_COLORS if dark else LIGHT_COLORS
     if scheme_id == DEFAULT_COLOR_SCHEME:
         return base
     if scheme_id == CUSTOM_SCHEME_ID:
@@ -1376,12 +1275,11 @@ def _resolve_palette(theme: str, style: str, scheme_id: str, custom_key) -> dict
 def _derive_palette(base: dict, seeds: dict, scheme_id: str) -> dict:
     """由 6 个种子色推导完整 token 体系。
 
-    - 保留 base 的深浅模式与界面样式（液态玻璃 / 默认主题）结构；
+    - 保留 base 的深浅模式结构；
     - 文字自动保证相对背景、表面 ≥4.5:1，主色相对背景 ≥3:1，主色前景相对主色 ≥3:1；
-    - 派生 hover/pressed/soft、玻璃高光/描边、输入框、轨道、滚动条等全部 token。
+    - 派生 hover/pressed/soft、面板、输入框、轨道、滚动条等全部 token。
     """
     dark = base.get("theme") == "dark"
-    liquid = base.get("style") != "default"
     bg_hex = _normalize_hex(seeds.get("background")) or ("#161820" if dark else "#F2F3F8")
     surface_hex = _normalize_hex(seeds.get("surface")) or bg_hex
     text_raw = _normalize_hex(seeds.get("text")) or ("#F5F5F7" if dark else "#1C1C1E")
@@ -1445,48 +1343,7 @@ def _derive_palette(base: dict, seeds: dict, scheme_id: str) -> dict:
         }
     )
 
-    if liquid:
-        if dark:
-            palette.update(
-                {
-                    "glass_top": _rgba(_mix_color(_mix_color(bg, white, 0.14), primary, 0.08), 152),
-                    "glass_bottom": _rgba(_mix_color(bg, black, 0.26), 184),
-                    "glass_sheen": _rgba(_mix_color(primary, white, 0.52), 46),
-                    "glass_border_hi": _rgba(_mix_color(white, primary, 0.08), 132),
-                    "glass_border_lo": _rgba(_mix_color(white, primary, 0.22), 20),
-                    "glass_inner_shadow": _rgba(black, 104),
-                    "card_sheen": 34,
-                    "panel_alpha": _rgba(_mix_color(bg, primary, 0.04), 176),
-                    "surface_alpha": _rgba(white, 18),
-                    "surface_hover_alpha": _rgba(white, 40),
-                    "surface_hover": _rgba(white, 44),
-                    "surface_active": _rgba(white, 54),
-                    "input": _rgba(_mix_color(white, primary, 0.05), 18),
-                    "input_focus": _rgba(_mix_color(white, primary, 0.05), 34),
-                }
-            )
-        else:
-            palette.update(
-                {
-                    "glass_top": _rgba(_mix_color(white, bg, 0.18), 190),
-                    "glass_bottom": _rgba(
-                        _mix_color(_mix_color(bg, white, 0.50), primary, 0.03), 156
-                    ),
-                    "glass_sheen": _rgba(_mix_color(white, secondary, 0.05), 235),
-                    "glass_border_hi": _rgba(_mix_color(white, primary, 0.05), 246),
-                    "glass_border_lo": _rgba(_mix_color(white, primary, 0.08), 118),
-                    "glass_inner_shadow": _rgba(text, 36),
-                    "card_sheen": 150,
-                    "panel_alpha": _rgba(_mix_color(white, bg, 0.25), 178),
-                    "surface_alpha": _rgba(_mix_color(white, bg, 0.15), 152),
-                    "surface_hover_alpha": _rgba(white, 228),
-                    "surface_hover": _rgba(text, 24),
-                    "surface_active": _rgba(text, 40),
-                    "input": _rgba(_mix_color(text, surface, 0.35), 20),
-                    "input_focus": _rgba(white, 236),
-                }
-            )
-    elif dark:
+    if dark:
         panel = _rgba(_mix_color(bg, primary, 0.04), 208)
         palette.update(
             {
@@ -1539,9 +1396,9 @@ def _paint_glass_surface(
     sheen_strength: float = 1.0,
     shadow_strength: float = 1.0,
 ) -> None:
-    """绘制液态玻璃质感：渐变半透明底 + 左上柔光 + 底部内阴影 + 顶部镜面高光 + 渐变描边。
+    """绘制圆角面板质感：半透明渐变底 + 可选柔光/内阴影/高光 + 描边。
 
-    所有层级都在同一圆角路径内完成，保证圆角边缘干净、有玻璃厚度感。
+    所有层级都在同一圆角路径内完成，保证圆角边缘干净。
     """
     top = _parse_color(fill_top if fill_top is not None else c["glass_top"])
     bottom = _parse_color(fill_bottom if fill_bottom is not None else c["glass_bottom"])
@@ -1678,36 +1535,12 @@ def _paint_glass_circle(
 
 
 def _draw_app_logo(p: QPainter, rect: QRectF, colors: dict) -> None:
-    """绘制 app.ico 同款 logo：圆角方块 + 白色对勾（液态玻璃带渐变与高光，默认主题为纯色）。"""
+    """绘制 app.ico 同款 logo：主色圆角方块 + 对勾。"""
     path = QPainterPath()
     radius = rect.width() * 0.29
     path.addRoundedRect(rect, radius, radius)
     primary = _parse_color(colors["primary"])
-    if colors.get("style") == "default":
-        # 原版默认主题：纯色圆角方块 + 白色对勾
-        p.fillPath(path, QBrush(primary))
-    else:
-        # 主色 → 辅助色的双色渐变，底部略压暗增加玻璃厚度感
-        secondary = _parse_color(colors.get("secondary") or colors["primary"])
-        top = _mix_color(primary, QColor(255, 255, 255), 0.30)
-        bottom = _mix_color(
-            _mix_color(primary, secondary, 0.55), QColor(4, 18, 54), 0.14
-        )
-        grad = QLinearGradient(rect.topLeft(), rect.bottomLeft())
-        grad.setColorAt(0.0, top)
-        grad.setColorAt(0.5, primary)
-        grad.setColorAt(1.0, bottom)
-        p.fillPath(path, QBrush(grad))
-        p.save()
-        p.setClipPath(path)
-        hl = QRadialGradient(
-            QPointF(rect.left() + rect.width() * 0.3, rect.top()),
-            rect.width() * 0.85,
-        )
-        hl.setColorAt(0.0, QColor(255, 255, 255, 96))
-        hl.setColorAt(1.0, QColor(255, 255, 255, 0))
-        p.fillPath(path, QBrush(hl))
-        p.restore()
+    p.fillPath(path, QBrush(primary))
     pen = QPen(
         _parse_color(colors["on_primary"]),
         max(2.0, rect.width() * 0.11),
@@ -1996,7 +1829,7 @@ class IconButton(QAbstractButton):
             self.setChecked(active)
 
     def configure_style(self, tone: str, colored: bool):
-        """切换界面主题时同步按钮外观（液态玻璃渐变按钮 ↔ 默认主题描边图标按钮）。"""
+        """切换按钮外观（tone 与是否使用主色图标）。"""
         self._tone = tone
         self._colored = colored
         self.update()
@@ -2373,60 +2206,39 @@ class MaterialSwitch(QAbstractButton):
         return QSize(46, 26)
 
     def paintEvent(self, event):
+        """统一的 iOS 风格开关：灰/主色平滑过渡轨道 + 恒白滑块（柔和投影）。
+
+        滑块固定为白色，不随主题色变化（修复浅色主色下滑块变暗的问题）。
+        """
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         c = self._provider()
         w, h = self.width(), self.height()
-        if c.get("style") == "default":
-            # 默认主题（原版 Material 开关）
-            track = _mix_color(
-                _parse_color(c["track_off"]), _parse_color(c["primary"]), self._offset
-            )
-            track.setAlpha(220)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QBrush(track))
-            p.drawRoundedRect(QRectF(0, 3, w, h - 6), 10, 10)
-            knob_d = 20
-            x = 3 + (w - knob_d - 6) * self._offset
-            y = (h - knob_d) / 2
-            p.setBrush(QBrush(_parse_color(c["on_primary"])))
-            p.setPen(QPen(QColor(0, 0, 0, 32), 1))
-            p.drawEllipse(QRectF(x + 0.5, y + 0.5, knob_d, knob_d))
-            p.end()
-            return
         hover = self._hover if self.isEnabled() else 0.0
         press = self._press if self.isEnabled() else 0.0
         t = self._offset
 
-        # ---- 轨道 ----
+        # ---- 轨道：track_off → primary 随开关进度平滑过渡 ----
         track = QRectF(1.0, 2.0, w - 2.0, h - 4.0)
         track_r = track.height() / 2.0
         track_path = QPainterPath()
         track_path.addRoundedRect(track, track_r, track_r)
 
         off = _parse_color(c["track_off"])
-        off.setAlpha(205)
+        off.setAlpha(230)
         top = _mix_color(off, _parse_color(c["primary_hover"]), t)
         bottom = _mix_color(off, _parse_color(c["primary"]), t)
         if hover > 0.01 and t < 0.999:
-            top = _mix_color(top, QColor(255, 255, 255, 255), 0.08 * hover * (1 - t))
+            top = _mix_color(top, QColor(255, 255, 255), 0.08 * hover * (1 - t))
         fill = QLinearGradient(track.topLeft(), track.bottomLeft())
         fill.setColorAt(0.0, top)
         fill.setColorAt(1.0, bottom)
         p.fillPath(track_path, QBrush(fill))
-
-        p.save()
-        p.setClipPath(track_path)
-        sheen = QLinearGradient(track.topLeft(), track.bottomLeft())
-        sheen.setColorAt(0.0, QColor(255, 255, 255, 44 + int(26 * hover)))
-        sheen.setColorAt(0.55, QColor(255, 255, 255, 0))
-        p.fillPath(track_path, QBrush(sheen))
-        p.restore()
-        p.setPen(QPen(QColor(0, 0, 0, 34), 1.0))
+        p.setPen(QPen(QColor(0, 0, 0, 30), 1.0))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawPath(track_path)
 
-        # ---- 滑块（按压时横向拉伸）----
+        # ---- 滑块（恒白，按压时横向拉伸）----
         d = h - 6.0
         stretch = 4.5 * press
         knob_w = d + stretch
@@ -2441,19 +2253,19 @@ class MaterialSwitch(QAbstractButton):
 
         # 柔和投影
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(QPen(QColor(0, 0, 0, 34), 2.2))
+        p.setPen(QPen(QColor(0, 0, 0, 38), 2.0))
         p.save()
-        p.translate(0, 1.4)
+        p.translate(0, 1.2)
         p.drawPath(knob_path)
         p.restore()
 
         kg = QLinearGradient(knob.topLeft(), knob.bottomLeft())
         kg.setColorAt(0.0, QColor(255, 255, 255))
-        kg.setColorAt(1.0, QColor(236, 239, 246))
+        kg.setColorAt(1.0, QColor(238, 241, 247))
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(kg))
         p.drawPath(knob_path)
-        p.setPen(QPen(QColor(0, 0, 0, 26), 0.8))
+        p.setPen(QPen(QColor(0, 0, 0, 22), 0.8))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawPath(knob_path)
         p.end()
@@ -3046,17 +2858,11 @@ class TopBar(RoundedPanel):
         self._count_label.setText(f"{count}个待办事项")
 
     def apply_style(self):
-        """按当前界面主题切换顶栏按钮外观：液态玻璃圆片 ↔ 默认主题实心图标。"""
-        if self._provider().get("style") == "default":
-            self.add_btn.set_icon("plus_filled")
-            self.add_btn.configure_style("plain", True)
-            self.settings_btn.set_icon("gear_filled")
-            self.settings_btn.configure_style("plain", True)
-        else:
-            self.add_btn.set_icon("plus")
-            self.add_btn.configure_style("primary", False)
-            self.settings_btn.set_icon("gear")
-            self.settings_btn.configure_style("glass", False)
+        """刷新顶栏按钮外观（主色实心图标 + 悬停柔光）。"""
+        self.add_btn.set_icon("plus_filled")
+        self.add_btn.configure_style("plain", True)
+        self.settings_btn.set_icon("gear_filled")
+        self.settings_btn.configure_style("plain", True)
 
 
 # ---------------------------------------------------------------------------
@@ -3539,13 +3345,9 @@ class MainPanel(RoundedPanel):
         self.set_radius(radius)
 
     def apply_style(self):
-        """按当前界面主题切换标题栏设置按钮外观。"""
-        if self._provider().get("style") == "default":
-            self.settings_btn.set_icon("gear_filled")
-            self.settings_btn.configure_style("plain", True)
-        else:
-            self.settings_btn.set_icon("gear")
-            self.settings_btn.configure_style("glass", False)
+        """刷新标题栏设置按钮外观。"""
+        self.settings_btn.set_icon("gear_filled")
+        self.settings_btn.configure_style("plain", True)
 
     @property
     def input(self) -> QLineEdit:
@@ -3784,13 +3586,13 @@ class ColorField(QAbstractButton):
 
 
 class SettingsPanel(RoundedPanel):
-    """iOS 分组卡片式设置页：外观与质感 / 窗口行为 / 全局快捷键。"""
+    """设置页：外观与质感 / 窗口行为 / 全局快捷键，平铺列表布局。"""
 
     def __init__(self, window: QWidget):
         super().__init__(window, 0.0)
         self._win = window
         self._provider = lambda: window.cfg.colors
-        # 默认主题下隐藏分组标题与分隔线，还原平铺列表；液态玻璃下显示分组卡片
+        # 平铺列表：隐藏分组标题，仅以分隔线区分区块
         self._group_titles: list[QLabel] = []
         self._separators: list[QWidget] = []
 
@@ -3826,11 +3628,6 @@ class SettingsPanel(RoundedPanel):
         lay.addWidget(self._scroll, 1)
 
         # ---- 开关 ----
-        self._ui_style_switch = self._make_switch(
-            self._on_ui_style_changed,
-            window.cfg.settings.get("ui_style", DEFAULT_UI_STYLE) == "liquid",
-        )
-        self._ui_style_switch.setToolTip("开启：iOS 液态玻璃；关闭：经典默认主题")
         self._theme_switch = self._make_switch(
             self._on_theme_changed, window.cfg.settings.get("theme") == "dark"
         )
@@ -3967,10 +3764,7 @@ class SettingsPanel(RoundedPanel):
 
         # ---- 分组卡片：外观与质感 ----
         group, body = self._make_group("外观与质感")
-        self._add_row(
-            body, self._make_switch_row("液态玻璃主题", self._ui_style_switch), True
-        )
-        self._add_row(body, self._make_switch_row("深色模式", self._theme_switch))
+        self._add_row(body, self._make_switch_row("深色模式", self._theme_switch), True)
         self._add_row(body, self._scheme_box)
         self._custom_editor_sep = self._add_row(body, self._custom_editor)
         self._add_row(body, self._make_switch_row("显示顶部信息栏", self._topbar_switch))
@@ -4128,23 +3922,17 @@ class SettingsPanel(RoundedPanel):
         self.set_radius(radius)
 
     def apply_style(self):
-        """按当前界面主题切换设置页外观：液态玻璃分组卡片 ↔ 默认主题平铺列表。"""
-        default = self._win.cfg.colors.get("style") == "default"
+        """刷新设置页外观：平铺列表 + 分组分隔线。"""
         custom_active = self._win.cfg.color_scheme() == CUSTOM_SCHEME_ID
         for label in self._group_titles:
-            label.setVisible(not default)
+            label.setVisible(False)
         for sep in self._separators:
             focus = sep is not self._custom_editor_sep or custom_active
-            sep.setVisible(not default and focus)
-        if default:
-            self._back_btn.set_icon("close")
-            self._back_btn.configure_style("plain", False)
-        else:
-            self._back_btn.set_icon("chevron_left")
-            self._back_btn.configure_style("glass", False)
-        name = "sectionLabel" if default else "mainTitle"
-        if self._title_label.objectName() != name:
-            self._title_label.setObjectName(name)
+            sep.setVisible(focus)
+        self._back_btn.set_icon("close")
+        self._back_btn.configure_style("plain", False)
+        if self._title_label.objectName() != "sectionLabel":
+            self._title_label.setObjectName("sectionLabel")
             st = self._title_label.style()
             if st is not None:
                 st.unpolish(self._title_label)
@@ -4154,10 +3942,6 @@ class SettingsPanel(RoundedPanel):
     def sync_from_cfg(self):
         cfg = self._win.cfg
         pairs = [
-            (
-                self._ui_style_switch,
-                cfg.settings.get("ui_style", DEFAULT_UI_STYLE) == "liquid",
-            ),
             (self._theme_switch, cfg.settings.get("theme") == "dark"),
             (self._topmost_switch, cfg.settings.get("topmost")),
             (self._topbar_switch, cfg.settings.get("show_top_bar")),
@@ -4263,9 +4047,6 @@ class SettingsPanel(RoundedPanel):
         self._contrast_note.setText("\n".join(lines))
 
     # ---- 设置回调 ----
-    def _on_ui_style_changed(self, checked: bool):
-        self._win.set_ui_style("liquid" if checked else "default")
-
     def _on_theme_changed(self, checked: bool):
         self._win.set_theme("dark" if checked else "light")
 
@@ -4850,16 +4631,6 @@ class MainWindow(QWidget):
         self.cfg.save_settings()
         self.apply_theme()
 
-    def set_ui_style(self, style: str):
-        """切换界面主题：liquid（iOS 液态玻璃）/ default（原版默认主题）。"""
-        style = "default" if style == "default" else DEFAULT_UI_STYLE
-        if style == self.cfg.settings.get("ui_style", DEFAULT_UI_STYLE):
-            return
-        self.cfg.settings["ui_style"] = style
-        self.cfg.save_settings()
-        self.apply_theme()
-        self._show_toast(f"已切换为{UI_STYLE_LABELS[style]}")
-
     def set_color_scheme(self, scheme_id: str):
         """切换配色方案：5 套内置色系或「自定义」。"""
         if scheme_id not in COLOR_SCHEME_IDS:
@@ -5302,7 +5073,6 @@ class MainWindow(QWidget):
             return
         signature = (
             self.cfg.settings.get("theme"),
-            self.cfg.settings.get("ui_style", DEFAULT_UI_STYLE),
             self.cfg.color_scheme(),
             json.dumps(
                 self.cfg.settings.get("custom_colors", {}),
