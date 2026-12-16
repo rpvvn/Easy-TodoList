@@ -6,3 +6,4 @@ dist/
 app.ico
 .venv/
 venv/
+.workbuddy/

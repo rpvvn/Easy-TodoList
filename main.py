@@ -14,11 +14,14 @@ from __future__ import annotations
 
 import ctypes
 import json
+import logging
 import math
 import os
 import sys
+import time
 import uuid
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 from PySide6.QtCore import (
@@ -78,7 +81,12 @@ from PySide6.QtNetwork import (
 APP_ID = "Easy-TodoList.App"
 APP_NAME = "Easy-TodoList"
 APP_DISPLAY_NAME = "Easy-TodoList"
-APP_VERSION = "1.4.2"
+APP_VERSION = "1.5"
+
+logger = logging.getLogger(APP_NAME)
+
+# 单条待办标题最大长度（输入、加载时统一截断）
+MAX_TODO_LENGTH = 200
 
 # 项目仓库地址（设置面板 / 托盘菜单 / 页脚按钮都会跳转到此地址）
 GITHUB_REPO_URL = "https://github.com/rpvvn/Easy-TodoList"
@@ -203,6 +211,11 @@ class Config:
         self.settings_path = self.base_dir / "settings.json"
         self.settings = dict(DEFAULT_SETTINGS)
         self.todos: list[dict] = []
+        self.notices: list[str] = []
+        # todos.json 读取失败且尚未成功备份时为 True，此时拒绝覆盖写入
+        self._todos_write_blocked = False
+        # 存储失败回调（由界面层注入，用于提示用户）
+        self.on_error = None
         self._migrate_old_data(base)
         self.load()
 
@@ -231,20 +244,36 @@ class Config:
     def colors(self) -> dict:
         return DARK_COLORS if self.settings.get("theme") == "dark" else LIGHT_COLORS
 
+    def _report(self, message: str):
+        logger.warning(message)
+        cb = self.on_error
+        if cb is not None:
+            try:
+                cb(message)
+            except Exception:
+                logger.debug("on_error 回调执行失败", exc_info=True)
+
+    def _backup_file(self, path: Path, tag: str) -> str | None:
+        """把原文件按字节复制为带时间戳的备份，返回备份文件名；失败返回 None。"""
+        try:
+            raw = path.read_bytes()
+        except OSError:
+            return None
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        backup = path.with_name(f"{path.name}.{tag}-{stamp}.bak")
+        try:
+            backup.write_bytes(raw)
+        except OSError:
+            return None
+        return backup.name
+
     def load(self):
         try:
             self.base_dir.mkdir(parents=True, exist_ok=True)
         except OSError:
             pass
 
-        try:
-            data = json.loads(self.settings_path.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                for key in DEFAULT_SETTINGS:
-                    if key in data:
-                        self.settings[key] = data[key]
-        except (OSError, json.JSONDecodeError):
-            pass
+        self._load_settings()
 
         try:
             opacity = int(self.settings.get("opacity", 100))
@@ -275,38 +304,120 @@ class Config:
             self.settings.get("new_todo_hotkey", "Ctrl+Alt+N")
         )
 
+        self._load_todos()
+
+    def _load_settings(self):
+        path = self.settings_path
+        if not path.exists():
+            return
         try:
-            data = json.loads(self.todos_path.read_text(encoding="utf-8"))
-            todos = data.get("todos", []) if isinstance(data, dict) else []
-            clean = []
-            for t in todos:
-                if not isinstance(t, dict) or not str(t.get("title", "")).strip():
-                    continue
-                if not t.get("id"):
-                    t["id"] = uuid.uuid4().hex[:14]
-                t["done"] = bool(t.get("done"))
-                clean.append(t)
-            self.todos = clean
-        except (OSError, json.JSONDecodeError):
-            self.todos = []
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            backup = self._backup_file(path, "corrupt")
+            hint = f"，原文件已备份为 {backup}" if backup else ""
+            self.notices.append(f"设置文件读取失败，已恢复默认设置{hint}（{exc}）。")
+            return
+        if isinstance(data, dict):
+            for key in DEFAULT_SETTINGS:
+                if key in data:
+                    self.settings[key] = data[key]
 
-    def save_settings(self):
-        self._atomic_write(self.settings_path, self.settings)
+    def _load_todos(self):
+        path = self.todos_path
+        if not path.exists():
+            return
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            self._handle_todos_corrupt(f"待办数据文件读取失败（{exc}）")
+            return
+        raw_todos = data.get("todos") if isinstance(data, dict) else None
+        if not isinstance(raw_todos, list):
+            self._handle_todos_corrupt("待办数据文件格式异常")
+            return
 
-    def save_todos(self):
-        self._atomic_write(self.todos_path, {"version": 1, "todos": self.todos})
+        clean: list[dict] = []
+        seen: set[str] = set()
+        for t in raw_todos:
+            if not isinstance(t, dict):
+                continue
+            title = t.get("title")
+            if title is None:
+                continue
+            if not isinstance(title, str):
+                title = str(title)
+            title = title.strip()[:MAX_TODO_LENGTH]
+            if not title:
+                continue
+            tid = t.get("id")
+            if not isinstance(tid, str) or not tid or tid in seen:
+                tid = uuid.uuid4().hex[:14]
+            seen.add(tid)
+            completed_at = t.get("completed_at")
+            clean.append(
+                {
+                    "id": tid,
+                    "title": title,
+                    "done": bool(t.get("done")),
+                    "created_at": t["created_at"]
+                    if isinstance(t.get("created_at"), str)
+                    else "",
+                    "completed_at": completed_at
+                    if isinstance(completed_at, str) and completed_at
+                    else None,
+                    "updated_at": t["updated_at"]
+                    if isinstance(t.get("updated_at"), str)
+                    else "",
+                }
+            )
+        self.todos = clean
 
-    @staticmethod
-    def _atomic_write(path: Path, payload):
+    def _handle_todos_corrupt(self, reason: str):
+        """读取失败：先把原文件备份下来，备份失败则本次运行禁止写入，避免覆盖丢失。"""
+        self.todos = []
+        backup = self._backup_file(self.todos_path, "corrupt")
+        if backup:
+            self.notices.append(f"{reason}，原文件已备份为 {backup}，本次从空列表开始。")
+        else:
+            self._todos_write_blocked = True
+            self.notices.append(
+                f"{reason}，且未能创建备份。为防止覆盖原数据，本次运行不会保存待办更改。"
+            )
+
+    def save_settings(self) -> bool:
+        return self._atomic_write(self.settings_path, self.settings)
+
+    def save_todos(self) -> bool:
+        if self._todos_write_blocked:
+            backup = self._backup_file(self.todos_path, "unreadable")
+            if backup:
+                self._todos_write_blocked = False
+                self.notices.append(f"原待办文件已备份为 {backup}。")
+            elif self.todos_path.exists():
+                self._report("待办数据尚未成功备份，为避免覆盖原文件，本次未保存。")
+                return False
+            else:
+                self._todos_write_blocked = False
+        return self._atomic_write(self.todos_path, {"version": 1, "todos": self.todos})
+
+    def _atomic_write(self, path: Path, payload) -> bool:
+        tmp = path.with_suffix(path.suffix + ".tmp")
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_suffix(path.suffix + ".tmp")
-            tmp.write_text(
-                json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
-            )
+            text = json.dumps(payload, ensure_ascii=False, indent=2)
+            with open(tmp, "w", encoding="utf-8") as fh:
+                fh.write(text)
+                fh.flush()
+                os.fsync(fh.fileno())
             os.replace(tmp, path)
-        except OSError:
-            pass
+            return True
+        except (OSError, TypeError, ValueError) as exc:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+            self._report(f"保存失败：{path.name}（{exc}）")
+            return False
 
 
 # ---------------------------------------------------------------------------
@@ -333,24 +444,36 @@ def _is_native_windows() -> bool:
     return bool(app) and app.platformName().lower().startswith("windows")
 
 
+_gdi32_cache = None
+
+
+def _gdi32():
+    """懒加载并一次性配置 gdi32 函数签名。"""
+    global _gdi32_cache
+    if _gdi32_cache is None:
+        gdi32 = ctypes.windll.gdi32
+        gdi32.CreateRoundRectRgn.argtypes = [ctypes.c_int] * 6
+        gdi32.CreateRoundRectRgn.restype = wintypes.HRGN
+        gdi32.CreateRectRgn.argtypes = [ctypes.c_int] * 4
+        gdi32.CreateRectRgn.restype = wintypes.HRGN
+        gdi32.CombineRgn.argtypes = [
+            wintypes.HRGN,
+            wintypes.HRGN,
+            wintypes.HRGN,
+            ctypes.c_int,
+        ]
+        gdi32.CombineRgn.restype = ctypes.c_int
+        gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+        gdi32.DeleteObject.restype = wintypes.BOOL
+        _gdi32_cache = gdi32
+    return _gdi32_cache
+
+
 def _make_rounded_region(rects: list[tuple[int, int, int, int, int]]):
     """把多个 (x, y, w, h, radius) 物理像素圆角矩形合并为一个 HRGN（RGN_OR 并集）。"""
     if not rects:
         return None
-    gdi32 = ctypes.windll.gdi32
-    gdi32.CreateRoundRectRgn.argtypes = [ctypes.c_int] * 6
-    gdi32.CreateRoundRectRgn.restype = wintypes.HRGN
-    gdi32.CreateRectRgn.argtypes = [ctypes.c_int] * 4
-    gdi32.CreateRectRgn.restype = wintypes.HRGN
-    gdi32.CombineRgn.argtypes = [
-        wintypes.HRGN,
-        wintypes.HRGN,
-        wintypes.HRGN,
-        ctypes.c_int,
-    ]
-    gdi32.CombineRgn.restype = ctypes.c_int
-    gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
-    gdi32.DeleteObject.restype = wintypes.BOOL
+    gdi32 = _gdi32()
 
     region = None
     for x, y, w, h, radius in rects:
@@ -362,12 +485,17 @@ def _make_rounded_region(rects: list[tuple[int, int, int, int, int]]):
             continue
         if region is None:
             region = rgn
-        else:
-            combined = gdi32.CreateRectRgn(0, 0, 0, 0)
-            gdi32.CombineRgn(combined, region, rgn, 2)  # RGN_OR
-            gdi32.DeleteObject(region)
+            continue
+        combined = gdi32.CreateRectRgn(0, 0, 0, 0)
+        if not combined or gdi32.CombineRgn(combined, region, rgn, 2) == 0:
+            # 合并失败：保留原区域，只释放临时句柄
+            if combined:
+                gdi32.DeleteObject(combined)
             gdi32.DeleteObject(rgn)
-            region = combined
+            continue
+        gdi32.DeleteObject(region)
+        gdi32.DeleteObject(rgn)
+        region = combined
     return region
 
 
@@ -389,7 +517,7 @@ class WindowsEffects:
             enable_blur.restype = ctypes.c_long
             enable_blur(wintypes.HWND(hwnd), ctypes.byref(bb))
         except Exception:
-            pass
+            logger.debug("DwmEnableBlurBehindWindow 调用失败", exc_info=True)
 
 
 def _set_windows_app_id() -> None:
@@ -400,7 +528,7 @@ def _set_windows_app_id() -> None:
             set_app_id.restype = ctypes.c_long
             set_app_id(APP_ID)
         except Exception:
-            pass
+            logger.debug("SetCurrentProcessExplicitAppUserModelID 调用失败", exc_info=True)
 
 
 # ---------------------------------------------------------------------------
@@ -412,32 +540,77 @@ class SingleInstanceServer(QObject):
     """监听本地 socket：已有实例运行时，新实例把启动意图转发过来。"""
 
     show_requested = Signal()
+    MAX_MESSAGE_BYTES = 16
+    IDLE_TIMEOUT_MS = 1200
 
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
         self._server = QLocalServer(self)
         self._server.newConnection.connect(self._on_new_connection)
+        self._conns: set = set()
 
     def listen(self) -> bool:
         if self._server.isListening():
             return True
         # 清理可能残留的 socket（Linux 下崩溃后可能遗留文件）
         QLocalServer.removeServer(SINGLE_INSTANCE_KEY)
-        return self._server.listen(SINGLE_INSTANCE_KEY)
+        ok = self._server.listen(SINGLE_INSTANCE_KEY)
+        if ok and sys.platform != "win32":
+            # 仅当前用户可访问该 socket
+            try:
+                os.chmod(self._server.fullServerName(), 0o600)
+            except OSError:
+                pass
+        return ok
 
     def _on_new_connection(self):
-        conn = self._server.nextPendingConnection()
-        if conn is None:
-            return
-        conn.readyRead.connect(lambda c=conn: self._on_ready_read(c))
-        conn.disconnected.connect(conn.deleteLater)
+        while True:
+            conn = self._server.nextPendingConnection()
+            if conn is None:
+                break
+            self._conns.add(conn)
+            conn.readyRead.connect(lambda c=conn: self._on_ready_read(c))
+            conn.disconnected.connect(lambda c=conn: self._drop_conn(c))
+            # 只连接不发数据 / 发半截数据的客户端，超时后主动断开
+            timer = QTimer(conn)
+            timer.setSingleShot(True)
+            timer.setInterval(self.IDLE_TIMEOUT_MS)
+            timer.timeout.connect(conn.disconnectFromServer)
+            timer.start()
+            # 对端「写完立即断开」时，数据可能在信号连接前就已到达缓冲区
+            if conn.bytesAvailable() > 0:
+                self._on_ready_read(conn)
 
     def _on_ready_read(self, conn):
-        msg = bytes(conn.readAll()).decode("utf-8", "replace").strip().lower()
-        # 普通启动或显式 --show 时唤起主窗口；--hidden/--tray 则保持现状
-        if msg != "hide":
+        try:
+            data = bytes(conn.read(self.MAX_MESSAGE_BYTES))
+        except RuntimeError:
+            self._drop_conn(conn)
+            return
+        if not data:
+            return
+        msg = data.decode("utf-8", "replace").strip().lower()
+        # 普通启动或显式 --show 时唤起主窗口；--hidden/--tray 或非法内容则保持现状
+        if msg == "show":
             self.show_requested.emit()
-        conn.disconnectFromServer()
+        try:
+            conn.disconnectFromServer()
+        except RuntimeError:
+            self._drop_conn(conn)
+
+    def _drop_conn(self, conn):
+        # 客户端「写完立即断开」时 disconnected 可能先于 readyRead 到达：
+        # 丢弃前先把缓冲区里尚未来得及处理的字节读出来，避免丢失消息
+        try:
+            if conn.bytesAvailable() > 0:
+                self._on_ready_read(conn)
+        except RuntimeError:
+            pass
+        self._conns.discard(conn)
+        try:
+            conn.deleteLater()
+        except RuntimeError:
+            pass
 
 
 def _notify_existing_instance(argv: list[str]) -> bool:
@@ -450,7 +623,10 @@ def _notify_existing_instance(argv: list[str]) -> bool:
     socket.write(b"hide" if force_hide else b"show")
     socket.flush()
     socket.waitForBytesWritten(250)
-    socket.disconnectFromServer()
+    # 等待对端读取并主动断开：若写完立刻断开，服务端可能在 accept 之前就丢失连接与消息
+    socket.waitForDisconnected(400)
+    if socket.state() != QLocalSocket.LocalSocketState.UnconnectedState:
+        socket.disconnectFromServer()
     return True
 
 
@@ -627,6 +803,7 @@ def register_hotkey(hwnd: int, hotkey_id: int, text) -> bool:
         user32.RegisterHotKey.restype = wintypes.BOOL
         return bool(user32.RegisterHotKey(wintypes.HWND(hwnd), hotkey_id, mods, vk))
     except Exception:
+        logger.debug("RegisterHotKey 调用失败", exc_info=True)
         return False
 
 
@@ -639,7 +816,7 @@ def unregister_hotkey(hwnd: int, hotkey_id: int) -> None:
         user32.UnregisterHotKey.restype = wintypes.BOOL
         user32.UnregisterHotKey(wintypes.HWND(hwnd), hotkey_id)
     except Exception:
-        pass
+        logger.debug("UnregisterHotKey 调用失败", exc_info=True)
 
 
 def _qt_key_to_vk(e: QKeyEvent) -> int:
@@ -673,22 +850,31 @@ def _qt_key_to_vk(e: QKeyEvent) -> int:
 # ---------------------------------------------------------------------------
 
 
+@lru_cache(maxsize=512)
+def _parse_color_str(text: str) -> QColor:
+    """解析 #RRGGBB / rgba(...) 字符串（结果缓存，避免每次绘制重复解析）。"""
+    stripped = text.strip()
+    if stripped.lower().startswith("rgba(") and stripped.endswith(")"):
+        parts = [p.strip() for p in stripped[5:-1].split(",")]
+        if len(parts) >= 3:
+            try:
+                r, g, b = int(parts[0]), int(parts[1]), int(parts[2])
+                a = int(float(parts[3])) if len(parts) >= 4 else 255
+                return QColor(r, g, b, a)
+            except ValueError:
+                pass
+    return QColor(stripped)
+
+
 def _parse_color(value) -> QColor:
-    """把颜色配置转成 QColor，兼容 #RRGGBB / rgba(...) / QColor。"""
+    """把颜色配置转成 QColor，兼容 #RRGGBB / rgba(...) / QColor。
+
+    始终返回新副本，调用方可以安全修改（如 setAlpha）。
+    """
     if isinstance(value, QColor):
         return QColor(value)
     if isinstance(value, str):
-        text = value.strip()
-        if text.lower().startswith("rgba(") and text.endswith(")"):
-            parts = [p.strip() for p in text[5:-1].split(",")]
-            if len(parts) >= 3:
-                try:
-                    r, g, b = int(parts[0]), int(parts[1]), int(parts[2])
-                    a = int(float(parts[3])) if len(parts) >= 4 else 255
-                    return QColor(r, g, b, a)
-                except ValueError:
-                    pass
-        return QColor(text)
+        return QColor(_parse_color_str(value))
     return QColor(value)
 
 
@@ -700,23 +886,6 @@ def _mix_color(c1: QColor, c2: QColor, t: float) -> QColor:
         round(c1.blue() + (c2.blue() - c1.blue()) * t),
         round(c1.alpha() + (c2.alpha() - c1.alpha()) * t),
     )
-
-
-def _format_time(iso: str) -> str:
-    if not iso:
-        return ""
-    try:
-        dt = datetime.fromisoformat(str(iso))
-    except (TypeError, ValueError):
-        return str(iso).replace("T", " ")[:16]
-    now = datetime.now().astimezone()
-    if dt.tzinfo is None:
-        dt = dt.astimezone()
-    if dt.date() == now.date():
-        return f"今天 {dt:%H:%M}"
-    if dt.year == now.year:
-        return f"{dt:%m-%d} {dt:%H:%M}"
-    return f"{dt:%Y-%m-%d}"
 
 
 def _now_iso() -> str:
@@ -1369,10 +1538,23 @@ class RoundedPanel(QWidget):
         self._radius = radius
         self._drag_start: QPoint | None = None
         self._window_start: QPoint | None = None
+        self._path_key = None
+        self._path_cache: QPainterPath | None = None
 
     def _colors(self) -> dict:
         cfg = getattr(self._win, "cfg", None)
         return cfg.colors if cfg is not None else DARK_COLORS
+
+    def _rounded_path(self) -> QPainterPath:
+        w, h = self.width(), self.height()
+        key = (w, h, round(self._radius, 2))
+        if self._path_key != key or self._path_cache is None:
+            rect = QRectF(0, 0, w, h).adjusted(0.5, 0.5, -0.5, -0.5)
+            path = QPainterPath()
+            path.addRoundedRect(rect, self._radius, self._radius)
+            self._path_cache = path
+            self._path_key = key
+        return self._path_cache
 
     def set_radius(self, radius: float):
         self._radius = radius
@@ -1382,9 +1564,7 @@ class RoundedPanel(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         c = self._colors()
-        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        path = QPainterPath()
-        path.addRoundedRect(rect, self._radius, self._radius)
+        path = self._rounded_path()
         p.fillPath(path, QBrush(_parse_color(c["panel_alpha"])))
         p.setPen(QPen(_parse_color(c["border"]), 1.0))
         p.setBrush(Qt.BrushStyle.NoBrush)
@@ -1523,6 +1703,7 @@ class TodoRow(QFrame):
 
         self.editor = QLineEdit(self)
         self.editor.setObjectName("editInput")
+        self.editor.setMaxLength(MAX_TODO_LENGTH)
         self.editor.hide()
         lay.addWidget(self.editor, 1)
 
@@ -1551,14 +1732,17 @@ class TodoRow(QFrame):
 
     def update_appearance(self):
         done = bool(self.todo.get("done"))
-        c = self._provider()
         font = self.title.font()
-        font.setStrikeOut(done)
-        self.title.setFont(font)
-        if done:
-            self.title.setStyleSheet(f"color: {c['subtext']};")
-        else:
-            self.title.setStyleSheet("")
+        if font.strikeOut() != done:
+            font.setStrikeOut(done)
+            self.title.setFont(font)
+        # 用动态属性 + QSS 切换颜色，避免逐控件 setStyleSheet 触发样式重算
+        if self.title.property("done") != done:
+            self.title.setProperty("done", done)
+            style = self.title.style()
+            if style is not None:
+                style.unpolish(self.title)
+                style.polish(self.title)
         self.check.blockSignals(True)
         self.check.setChecked(done)
         self.check.blockSignals(False)
@@ -1648,6 +1832,7 @@ class MainPanel(RoundedPanel):
         self._input = QLineEdit(self)
         self._input.setObjectName("todoInput")
         self._input.setPlaceholderText("输入待办事项，按 Enter 保存")
+        self._input.setMaxLength(MAX_TODO_LENGTH)
         self._input.setFixedHeight(38)
         self._input.returnPressed.connect(window._add_from_input)
         lay.addWidget(self._input)
@@ -1945,9 +2130,11 @@ class SettingsPanel(RoundedPanel):
         self._win.set_setting("close_to_tray", checked)
 
     def _on_opacity_changed(self, value: int):
+        self._opacity_value.setText(f"{value}%")
         self._win.set_opacity(value)
 
     def _on_radius_changed(self, value: int):
+        self._radius_value.setText(f"{value}px")
         self._win.set_corner_radius(value)
 
     def _on_show_hotkey_changed(self, text: str):
@@ -2064,6 +2251,10 @@ def build_qss(c: dict) -> str:
     QLabel#todoTitle {{
         font-size: 13px;
         font-weight: 600;
+        color: {c['text']};
+    }}
+    QLabel#todoTitle[done="true"] {{
+        color: {c['subtext']};
     }}
     QPushButton#githubButton {{
         background-color: {c['primary_soft']};
@@ -2159,6 +2350,21 @@ class MainWindow(QWidget):
         self._effects_timer.setSingleShot(True)
         self._effects_timer.setInterval(140)
         self._effects_timer.timeout.connect(self._apply_win_effects)
+        # 设置项（透明度/圆角）去抖落盘
+        self._settings_save_timer = QTimer(self)
+        self._settings_save_timer.setSingleShot(True)
+        self._settings_save_timer.setInterval(300)
+        self._settings_save_timer.timeout.connect(self.cfg.save_settings)
+        # 待办行控件缓存与延迟操作合并
+        self._rows: dict[str, TodoRow] = {}
+        self._pending_toggles: dict[str, bool] = {}
+        self._pending_deletes: set[str] = set()
+        self._toggle_flush_timer = QTimer(self)
+        self._toggle_flush_timer.setSingleShot(True)
+        self._toggle_flush_timer.setInterval(0)
+        self._toggle_flush_timer.timeout.connect(self._flush_pending_toggles)
+        self._last_error_notice = 0.0
+        self._notices_pending: list[str] = list(cfg.notices)
 
         flags = (
             Qt.WindowType.FramelessWindowHint
@@ -2190,6 +2396,7 @@ class MainWindow(QWidget):
         self._build_ui()
         self.apply_theme()
         self._setup_tray()
+        self.cfg.on_error = self._on_storage_error
         self._restore_geometry_if_needed()
         self.setWindowOpacity(int(cfg.settings.get("opacity")) / 100.0)
         self._sync_controls()
@@ -2200,6 +2407,42 @@ class MainWindow(QWidget):
                 cfg.settings["autostart"] = False
                 cfg.save_settings()
                 self._sync_controls()
+
+        if self._notices_pending:
+            QTimer.singleShot(0, self._flush_notices)
+
+    # -------------------------------------------------------------- 数据提示
+    def _on_storage_error(self, message: str):
+        """存储失败提示（节流，避免滑块/连续操作时弹窗轰炸）。"""
+        now = time.monotonic()
+        if now - self._last_error_notice < 8.0:
+            return
+        self._last_error_notice = now
+        if self._tray is not None:
+            self._tray.showMessage(
+                APP_DISPLAY_NAME,
+                message,
+                QSystemTrayIcon.MessageIcon.Warning,
+                5000,
+            )
+        elif self.isVisible():
+            QMessageBox.warning(self, APP_DISPLAY_NAME, message)
+
+    def _flush_notices(self):
+        """展示启动加载阶段发现的数据异常（如文件损坏已备份）。"""
+        if not self._notices_pending:
+            return
+        text = "\n".join(self._notices_pending)
+        self._notices_pending.clear()
+        if self._tray is not None and not self.isVisible():
+            self._tray.showMessage(
+                APP_DISPLAY_NAME,
+                text,
+                QSystemTrayIcon.MessageIcon.Warning,
+                8000,
+            )
+        else:
+            QMessageBox.warning(self, APP_DISPLAY_NAME, text)
 
     # ------------------------------------------------------------------ UI
     def _build_ui(self):
@@ -2240,7 +2483,7 @@ class MainWindow(QWidget):
         self._main_panel.update()
         self._settings.update()
         self._sync_controls()
-        self._rebuild_todos()
+        self._refresh_todos()
         if self.isVisible():
             self._effects_timer.start(0)
 
@@ -2284,18 +2527,17 @@ class MainWindow(QWidget):
     def set_opacity(self, value: int):
         value = max(40, min(100, int(value)))
         self.cfg.settings["opacity"] = value
-        self.cfg.save_settings()
         self.setWindowOpacity(value / 100.0)
-        self._sync_controls()
+        # 拖动过程中只写内存 + 去抖落盘，不做全量控件同步
+        self._settings_save_timer.start()
 
     def set_corner_radius(self, value: int):
         value = max(8, min(40, int(value)))
         self.cfg.settings["corner_radius"] = value
-        self.cfg.save_settings()
         self._update_radii()
         if self.isVisible():
-            self._effects_timer.start(0)
-        self._sync_controls()
+            self._effects_timer.start()
+        self._settings_save_timer.start()
 
     def set_hotkey(self, key: str, text: str):
         self.cfg.settings[key] = str(text)
@@ -2344,9 +2586,6 @@ class MainWindow(QWidget):
         if self.isVisible():
             self._effects_timer.start(0)
 
-    def _open_github(self):
-        QDesktopServices.openUrl(QUrl(GITHUB_REPO_URL))
-
     # -------------------------------------------------------------- 待办
     def reveal_add_input(self):
         self.show_main_window()
@@ -2365,7 +2604,7 @@ class MainWindow(QWidget):
         self._main_panel.input.setFocus()
 
     def _add_todo_text(self, text: str):
-        text = text.strip()
+        text = text.strip()[:MAX_TODO_LENGTH]
         if not text:
             return
         todo = {
@@ -2378,7 +2617,7 @@ class MainWindow(QWidget):
         }
         self.cfg.todos.insert(0, todo)
         self.cfg.save_todos()
-        self._rebuild_todos()
+        self._sync_row_order()
         self._main_panel.scroll.verticalScrollBar().setValue(0)
 
     def _sorted_todos(self):
@@ -2391,36 +2630,76 @@ class MainWindow(QWidget):
         )
         return pending + completed
 
-    def _rebuild_todos(self):
-        while self._main_panel.list_layout.count():
-            item = self._main_panel.list_layout.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                widget.setParent(None)
-                widget.deleteLater()
+    def _create_row(self, todo: dict) -> TodoRow:
+        row = TodoRow(todo, lambda: self.cfg.colors)
+        row.toggled.connect(self._on_row_toggled)
+        row.edit_requested.connect(self._on_row_edited)
+        row.delete_requested.connect(self._on_row_deleted)
+        return row
 
-        todos = self._sorted_todos()
-        for todo in todos:
-            row = TodoRow(todo, lambda: self.cfg.colors)
-            row.toggled.connect(self._on_row_toggled)
-            row.edit_requested.connect(self._on_row_edited)
-            row.delete_requested.connect(self._on_row_deleted)
-            self._main_panel.list_layout.addWidget(row)
-        self._main_panel.list_layout.addStretch(1)
+    def _refresh_todos(self):
+        """主题切换/初始化：复用现有行，只刷新排序与外观。"""
+        self._sync_row_order()
+
+    def _sync_row_order(self):
+        """按当前排序结果增量维护行控件：只新增/删除/移动必要的行，不重建已有行。"""
+        layout = self._main_panel.list_layout
+        ordered = self._sorted_todos()
+        wanted = [str(t.get("id", "")) for t in ordered]
+        wanted_set = set(wanted)
+
+        # 移除已不存在的待办对应的行
+        for tid in [k for k in self._rows if k not in wanted_set]:
+            row = self._rows.pop(tid)
+            layout.removeWidget(row)
+            row.hide()
+            row.setParent(None)
+            row.deleteLater()
+
+        # 新增缺少的行
+        for todo in ordered:
+            tid = str(todo.get("id", ""))
+            if tid not in self._rows:
+                self._rows[tid] = self._create_row(todo)
+
+        # 移动行到目标位置（insertWidget 仅移动现有控件，不销毁重建）
+        for index, tid in enumerate(wanted):
+            row = self._rows[tid]
+            item = layout.itemAt(index)
+            if item is None or item.widget() is not row:
+                layout.removeWidget(row)
+                layout.insertWidget(index, row)
+                row.show()
+            row.update_appearance()
+
+        # 末尾保留一个 stretch，把行压到顶部
+        last = layout.itemAt(layout.count() - 1) if layout.count() else None
+        if last is None or last.widget() is not None:
+            layout.addStretch(1)
         self._refresh_summary()
 
     def _on_row_toggled(self, todo_id: str, done: bool):
-        QTimer.singleShot(0, lambda: self._apply_toggle(todo_id, done))
+        # 合并同一轮事件循环内的连续点击，避免重复整表刷新与写盘
+        self._pending_toggles[todo_id] = bool(done)
+        self._toggle_flush_timer.start()
 
-    def _apply_toggle(self, todo_id: str, done: bool):
+    def _flush_pending_toggles(self):
+        if not self._pending_toggles:
+            return
+        pending, self._pending_toggles = self._pending_toggles, {}
+        changed = False
         for todo in self.cfg.todos:
-            if todo.get("id") == todo_id:
-                todo["done"] = bool(done)
-                todo["completed_at"] = _now_iso() if done else None
-                todo["updated_at"] = _now_iso()
-                break
-        self.cfg.save_todos()
-        self._rebuild_todos()
+            tid = todo.get("id")
+            if tid in pending:
+                done = pending[tid]
+                if bool(todo.get("done")) != done:
+                    todo["done"] = done
+                    todo["completed_at"] = _now_iso() if done else None
+                    todo["updated_at"] = _now_iso()
+                    changed = True
+        if changed:
+            self.cfg.save_todos()
+            self._sync_row_order()
 
     def _on_row_edited(self, todo_id: str, title: str):
         for todo in self.cfg.todos:
@@ -2429,15 +2708,22 @@ class MainWindow(QWidget):
                 todo["updated_at"] = _now_iso()
                 break
         self.cfg.save_todos()
-        self._refresh_summary()
 
     def _on_row_deleted(self, todo_id: str):
-        QTimer.singleShot(0, lambda: self._apply_delete(todo_id))
+        if todo_id in self._pending_deletes:
+            return
+        self._pending_deletes.add(todo_id)
+        QTimer.singleShot(0, lambda tid=todo_id: self._apply_delete(tid))
 
     def _apply_delete(self, todo_id: str):
+        self._pending_deletes.discard(todo_id)
+        self._pending_toggles.pop(todo_id, None)
+        before = len(self.cfg.todos)
         self.cfg.todos = [t for t in self.cfg.todos if t.get("id") != todo_id]
+        if len(self.cfg.todos) == before:
+            return
         self.cfg.save_todos()
-        self._rebuild_todos()
+        self._sync_row_order()
 
     def mark_all_done(self):
         if not self.cfg.todos:
@@ -2451,27 +2737,29 @@ class MainWindow(QWidget):
                 changed = True
         if changed:
             self.cfg.save_todos()
-            self._rebuild_todos()
+            self._sync_row_order()
 
     def clear_completed(self):
         if not any(t.get("done") for t in self.cfg.todos):
             return
         self.cfg.todos = [t for t in self.cfg.todos if not t.get("done")]
+        self._pending_toggles = {
+            k: v for k, v in self._pending_toggles.items() if not v
+        }
         self.cfg.save_todos()
-        self._rebuild_todos()
+        self._sync_row_order()
 
     def _refresh_summary(self):
         total = len(self.cfg.todos)
         done = sum(1 for t in self.cfg.todos if t.get("done"))
-        pending = total - done
-        self._top_bar.update_count(pending)
-        self._settings.sync_from_cfg()
+        self._top_bar.update_count(total - done)
 
     # -------------------------------------------------------------- 控件同步
     def _sync_controls(self):
         self._refresh_summary()
         self._update_resize_cursor()
         self._sync_tray()
+        self._settings.sync_from_cfg()
 
     # -------------------------------------------------------------- 托盘
     def has_tray(self) -> bool:
@@ -2634,6 +2922,8 @@ class MainWindow(QWidget):
             self.move(x, y)
 
     def _save_geometry(self):
+        if self._settings_save_timer.isActive():
+            self._settings_save_timer.stop()
         self.cfg.settings["geometry"] = [
             self.x(),
             self.y(),
@@ -2674,19 +2964,16 @@ class MainWindow(QWidget):
                 return
             hwnd = int(self.winId())
             user32 = ctypes.windll.user32
-            gdi32 = ctypes.windll.gdi32
             # 1) 窗口形状裁剪为各圆角面板的并集：圆角外与中间空隙完全透明，点击可穿透
             user32.SetWindowRgn.argtypes = [wintypes.HWND, wintypes.HRGN, wintypes.BOOL]
             user32.SetWindowRgn.restype = ctypes.c_int
             if not user32.SetWindowRgn(wintypes.HWND(hwnd), region, 1):
-                gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
-                gdi32.DeleteObject.restype = wintypes.BOOL
-                gdi32.DeleteObject(region)
+                _gdi32().DeleteObject(region)
                 return
             # 2) 仅在面板区域做磨砂模糊（region 已被系统接管，此处仅引用）
             WindowsEffects.apply_region_blur(hwnd, region)
         except Exception:
-            pass
+            logger.debug("应用窗口特效失败", exc_info=True)
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -2728,13 +3015,15 @@ class MainWindow(QWidget):
             try:
                 msg = ctypes.wintypes.MSG.from_address(int(message))
                 if msg.message == WM_HOTKEY:
-                    if int(msg.wParam) == HOTKEY_ID_SHOW:
+                    hotkey_id = int(msg.wParam)
+                    if hotkey_id == HOTKEY_ID_SHOW:
                         self._toggle_visible_from_hotkey()
-                    elif int(msg.wParam) == HOTKEY_ID_NEW_TODO:
+                        return True, 0
+                    if hotkey_id == HOTKEY_ID_NEW_TODO:
                         self._focus_new_todo()
-                    return True, 0
+                        return True, 0
             except Exception:
-                pass
+                logger.debug("处理 nativeEvent 失败", exc_info=True)
         return super().nativeEvent(event_type, message)
 
 
