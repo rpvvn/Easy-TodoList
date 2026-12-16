@@ -2,10 +2,13 @@
 """
 Easy-TodoList —— 桌面悬浮待办小组件。
 
+视觉语言：iOS 液态玻璃（Liquid Glass）——半透明渐变玻璃底、顶部镜面高光、
+渐变描边与弹性微交互；配合系统 Acrylic 模糊透出桌面壁纸。
+
 界面结构（单窗口，上下两个圆角悬浮面板）：
-- 顶部信息栏：应用 Logo + 「N个待办事项」计数，右侧彩色加号添加按钮、彩色齿轮设置按钮；
-- 下方主内容面板：「全部待办」标题、内嵌输入框、单行待办列表（点击标记完成）、
-  右下角对勾（全部完成）/ 叉号（清除已完成）悬浮按钮。
+- 顶部信息栏：应用 Logo + 「N个待办事项」计数，右侧蓝色渐变加号添加按钮、玻璃齿轮设置按钮；
+- 下方主内容面板：「全部待办」标题、内嵌玻璃输入框、待办列表（点击标记完成）、
+  空列表插画；右下角对勾（全部完成）/ 叉号（清除已完成）悬浮按钮。
 
 保留能力：半透明磨砂圆角、系统托盘、开机自启、置顶、透明度/圆角调节、全局快捷键。
 """
@@ -45,20 +48,25 @@ from PySide6.QtGui import (
     QColor,
     QCloseEvent,
     QDesktopServices,
+    QFont,
+    QFontMetrics,
     QGuiApplication,
     QIcon,
     QKeyEvent,
+    QLinearGradient,
     QMouseEvent,
     QPainter,
     QPainterPath,
+    QPalette,
     QPen,
     QPixmap,
+    QRadialGradient,
 )
 from PySide6.QtWidgets import (
     QAbstractButton,
     QApplication,
     QFrame,
-    QGridLayout,
+    QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -81,7 +89,7 @@ from PySide6.QtNetwork import (
 APP_ID = "Easy-TodoList.App"
 APP_NAME = "Easy-TodoList"
 APP_DISPLAY_NAME = "Easy-TodoList"
-APP_VERSION = "1.5.1"
+APP_VERSION = "1.6.0"
 
 logger = logging.getLogger(APP_NAME)
 
@@ -118,15 +126,97 @@ WINDOW_OUTER_MARGIN = 0
 
 
 # ---------------------------------------------------------------------------
-# 颜色系统（Material Design 风格）
+# 颜色系统（iOS 液态玻璃 Liquid Glass：半透明渐变底 + 镜面高光 + 渐变描边）
 # ---------------------------------------------------------------------------
 
 DARK_COLORS = {
     "theme": "dark",
+    "style": "liquid",
+    "card": QColor(22, 24, 32, 184),
+    "text": "#F5F5F7",
+    "subtext": "#9C9CA8",
+    "input": "rgba(255, 255, 255, 18)",
+    "input_focus": "rgba(255, 255, 255, 34)",
+    "surface": "#1F222C",
+    "surface_hover": "rgba(255, 255, 255, 34)",
+    "surface_active": "rgba(255, 255, 255, 54)",
+    "surface_solid": "#1C1F29",
+    "surface_alpha": "rgba(255, 255, 255, 18)",
+    "surface_hover_alpha": "rgba(255, 255, 255, 40)",
+    "panel_alpha": "rgba(26, 28, 38, 168)",
+    # 液态玻璃专用 token
+    "glass_top": "rgba(52, 58, 78, 150)",
+    "glass_bottom": "rgba(17, 19, 27, 178)",
+    "glass_sheen": "rgba(150, 185, 255, 46)",
+    "glass_border_hi": "rgba(255, 255, 255, 132)",
+    "glass_border_lo": "rgba(255, 255, 255, 18)",
+    "glass_inner_shadow": "rgba(0, 0, 0, 104)",
+    "card_sheen": 34,
+    "border": "rgba(255, 255, 255, 26)",
+    "border_strong": "rgba(255, 255, 255, 62)",
+    "separator": "rgba(255, 255, 255, 22)",
+    "primary": "#0A84FF",
+    "primary_hover": "#409CFF",
+    "primary_pressed": "#0070E0",
+    "primary_soft": "rgba(10, 132, 255, 58)",
+    "on_primary": "#FFFFFF",
+    "track_off": "#48484A",
+    "scroll": "rgba(255, 255, 255, 76)",
+    "danger": "#FF453A",
+    "danger_soft": "rgba(255, 69, 58, 52)",
+    "success": "#30D158",
+    "shadow": QColor(0, 0, 0, 150),
+}
+
+LIGHT_COLORS = {
+    "theme": "light",
+    "style": "liquid",
+    "card": QColor(250, 251, 255, 176),
+    "text": "#1C1C1E",
+    "subtext": "#6E6E73",
+    "input": "rgba(118, 118, 128, 18)",
+    "input_focus": "rgba(255, 255, 255, 235)",
+    "surface": "#F2F2F7",
+    "surface_hover": "rgba(60, 60, 67, 24)",
+    "surface_active": "rgba(60, 60, 67, 40)",
+    "surface_solid": "#FFFFFF",
+    "surface_alpha": "rgba(255, 255, 255, 150)",
+    "surface_hover_alpha": "rgba(255, 255, 255, 225)",
+    "panel_alpha": "rgba(250, 251, 255, 168)",
+    # 液态玻璃专用 token
+    "glass_top": "rgba(255, 255, 255, 188)",
+    "glass_bottom": "rgba(240, 243, 250, 152)",
+    "glass_sheen": "rgba(255, 255, 255, 235)",
+    "glass_border_hi": "rgba(255, 255, 255, 245)",
+    "glass_border_lo": "rgba(255, 255, 255, 110)",
+    "glass_inner_shadow": "rgba(60, 60, 67, 40)",
+    "card_sheen": 150,
+    "border": "rgba(60, 60, 67, 26)",
+    "border_strong": "rgba(60, 60, 67, 56)",
+    "separator": "rgba(60, 60, 67, 30)",
+    "primary": "#007AFF",
+    "primary_hover": "#2E90FF",
+    "primary_pressed": "#0062CC",
+    "primary_soft": "rgba(0, 122, 255, 38)",
+    "on_primary": "#FFFFFF",
+    "track_off": "#D1D1D6",
+    "scroll": "rgba(60, 60, 67, 86)",
+    "danger": "#FF3B30",
+    "danger_soft": "rgba(255, 59, 48, 34)",
+    "success": "#34C759",
+    "shadow": QColor(32, 40, 80, 80),
+}
+
+# 原版「默认主题」配色（v1.5.1 及更早版本的 Material 风格）完整保留，
+# 供主题切换使用；额外补齐新版控件所需的 token，保证两套主题可无缝切换。
+MATERIAL_DARK_COLORS = {
+    "theme": "dark",
+    "style": "default",
     "card": QColor(24, 26, 33, 184),
     "text": "#EEF1F7",
     "subtext": "#9AA4B5",
     "input": "#191C23",
+    "input_focus": "#222530",
     "surface": "#252934",
     "surface_hover": "#2D3340",
     "surface_active": "#343B4A",
@@ -134,8 +224,16 @@ DARK_COLORS = {
     "surface_alpha": "rgba(37, 41, 52, 200)",
     "surface_hover_alpha": "rgba(45, 51, 64, 220)",
     "panel_alpha": "rgba(28, 31, 40, 205)",
+    "glass_top": "rgba(28, 31, 40, 205)",
+    "glass_bottom": "rgba(28, 31, 40, 205)",
+    "glass_sheen": "rgba(255, 255, 255, 0)",
+    "glass_border_hi": "rgba(255, 255, 255, 24)",
+    "glass_border_lo": "rgba(255, 255, 255, 24)",
+    "glass_inner_shadow": "rgba(0, 0, 0, 0)",
+    "card_sheen": 0,
     "border": "rgba(255, 255, 255, 24)",
     "border_strong": "rgba(255, 255, 255, 44)",
+    "separator": "rgba(255, 255, 255, 18)",
     "primary": "#5B7CFA",
     "primary_hover": "#7290FF",
     "primary_pressed": "#4A67E0",
@@ -149,12 +247,14 @@ DARK_COLORS = {
     "shadow": QColor(0, 0, 0, 150),
 }
 
-LIGHT_COLORS = {
+MATERIAL_LIGHT_COLORS = {
     "theme": "light",
+    "style": "default",
     "card": QColor(248, 250, 255, 184),
     "text": "#1B1D24",
     "subtext": "#6B7280",
     "input": "#FFFFFF",
+    "input_focus": "#FFFFFF",
     "surface": "#F0F2F8",
     "surface_hover": "#E7EAF3",
     "surface_active": "#DCE1EE",
@@ -162,8 +262,16 @@ LIGHT_COLORS = {
     "surface_alpha": "rgba(255, 255, 255, 215)",
     "surface_hover_alpha": "rgba(240, 242, 248, 240)",
     "panel_alpha": "rgba(252, 253, 255, 220)",
+    "glass_top": "rgba(252, 253, 255, 220)",
+    "glass_bottom": "rgba(252, 253, 255, 220)",
+    "glass_sheen": "rgba(255, 255, 255, 0)",
+    "glass_border_hi": "rgba(20, 24, 40, 22)",
+    "glass_border_lo": "rgba(20, 24, 40, 22)",
+    "glass_inner_shadow": "rgba(0, 0, 0, 0)",
+    "card_sheen": 0,
     "border": "rgba(20, 24, 40, 22)",
     "border_strong": "rgba(20, 24, 40, 46)",
+    "separator": "rgba(20, 24, 40, 18)",
     "primary": "#4F6BF5",
     "primary_hover": "#4160E8",
     "primary_pressed": "#3551D2",
@@ -182,8 +290,13 @@ LIGHT_COLORS = {
 # 配置与存储
 # ---------------------------------------------------------------------------
 
+UI_STYLES = ("default", "liquid")
+DEFAULT_UI_STYLE = "liquid"
+UI_STYLE_LABELS = {"default": "默认主题", "liquid": "液态玻璃"}
+
 DEFAULT_SETTINGS = {
     "theme": "dark",
+    "ui_style": DEFAULT_UI_STYLE,
     "opacity": 100,
     "topmost": False,
     "start_in_tray": False,
@@ -242,7 +355,10 @@ class Config:
 
     @property
     def colors(self) -> dict:
-        return DARK_COLORS if self.settings.get("theme") == "dark" else LIGHT_COLORS
+        dark = self.settings.get("theme") == "dark"
+        if self.settings.get("ui_style", DEFAULT_UI_STYLE) == "default":
+            return MATERIAL_DARK_COLORS if dark else MATERIAL_LIGHT_COLORS
+        return DARK_COLORS if dark else LIGHT_COLORS
 
     def _report(self, message: str):
         logger.warning(message)
@@ -289,6 +405,11 @@ class Config:
 
         self.settings["theme"] = (
             "dark" if self.settings.get("theme") != "light" else "light"
+        )
+        self.settings["ui_style"] = (
+            "default"
+            if self.settings.get("ui_style") == "default"
+            else DEFAULT_UI_STYLE
         )
         self.settings["topmost"] = bool(self.settings.get("topmost"))
         self.settings["start_in_tray"] = bool(self.settings.get("start_in_tray"))
@@ -892,14 +1013,189 @@ def _now_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def _draw_app_logo(p: QPainter, rect: QRectF, colors: dict) -> None:
-    """绘制 app.ico 同款 logo：蓝色圆角方块 + 白色对勾。"""
+def _with_alpha(color: QColor, alpha: int) -> QColor:
+    c = QColor(color)
+    c.setAlpha(max(0, min(255, int(alpha))))
+    return c
+
+
+def _paint_glass_surface(
+    p: QPainter,
+    path: QPainterPath,
+    rect: QRectF,
+    c: dict,
+    fill_top=None,
+    fill_bottom=None,
+    sheen_strength: float = 1.0,
+    shadow_strength: float = 1.0,
+) -> None:
+    """绘制液态玻璃质感：渐变半透明底 + 左上柔光 + 底部内阴影 + 顶部镜面高光 + 渐变描边。
+
+    所有层级都在同一圆角路径内完成，保证圆角边缘干净、有玻璃厚度感。
+    """
+    top = _parse_color(fill_top if fill_top is not None else c["glass_top"])
+    bottom = _parse_color(fill_bottom if fill_bottom is not None else c["glass_bottom"])
+
+    # 1) 主体渐变填充
+    fill = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+    fill.setColorAt(0.0, top)
+    fill.setColorAt(0.55, _mix_color(top, bottom, 0.62))
+    fill.setColorAt(1.0, bottom)
+    p.fillPath(path, QBrush(fill))
+
+    p.save()
+    p.setClipPath(path)
+
+    # 2) 左上方向的环境柔光（模拟光线穿过玻璃的折射感）
+    sheen = _parse_color(c["glass_sheen"])
+    if sheen.alpha() > 0 and sheen_strength > 0:
+        center = QPointF(rect.left() + rect.width() * 0.26, rect.top())
+        radius = max(rect.width(), rect.height()) * 0.92
+        glow = QRadialGradient(center, radius)
+        glow.setColorAt(0.0, _with_alpha(sheen, sheen.alpha() * sheen_strength))
+        glow.setColorAt(0.55, _with_alpha(sheen, sheen.alpha() * sheen_strength * 0.28))
+        glow.setColorAt(1.0, _with_alpha(sheen, 0))
+        p.fillPath(path, QBrush(glow))
+
+    # 3) 底部内阴影：把路径微微上移后描边，被裁剪后只在底缘留下暗线
+    shadow = _parse_color(c["glass_inner_shadow"])
+    if shadow.alpha() > 0 and shadow_strength > 0:
+        p.save()
+        p.translate(0, -1.6)
+        p.setPen(
+            QPen(_with_alpha(shadow, shadow.alpha() * shadow_strength), 2.6)
+        )
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(path)
+        p.restore()
+
+    # 4) 顶部内缘镜面高光：路径下移 1.2px 后描边，只在顶缘显现
+    hi = _parse_color(c["glass_border_hi"])
+    hi_grad = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    hi_grad.setColorAt(0.0, hi)
+    hi_grad.setColorAt(0.42, _with_alpha(hi, hi.alpha() * 0.42))
+    hi_grad.setColorAt(1.0, _with_alpha(hi, 0))
+    p.save()
+    p.translate(0, 1.2)
+    p.setPen(QPen(QBrush(hi_grad), 1.8))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.drawPath(path)
+    p.restore()
+    p.restore()
+
+    # 5) 外描边：左上亮、右下淡的渐变细线
+    lo = _parse_color(c["glass_border_lo"])
+    border = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    border.setColorAt(0.0, _mix_color(lo, hi, 0.72))
+    border.setColorAt(0.5, lo)
+    border.setColorAt(1.0, _with_alpha(lo, lo.alpha() * 0.6))
+    p.setPen(QPen(QBrush(border), 1.0))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.drawPath(path)
+
+
+def _paint_glass_circle(
+    p: QPainter,
+    rect: QRectF,
+    c: dict,
+    hover: float = 0.0,
+    press: float = 0.0,
+    primary: bool = False,
+    danger: bool = False,
+) -> QColor:
+    """绘制玻璃圆形按钮底（返回图标前景色）。hover/press 为 0..1 动画进度。"""
     path = QPainterPath()
-    path.addRoundedRect(rect, rect.width() * 0.27, rect.height() * 0.27)
-    p.fillPath(path, QBrush(_parse_color(colors["primary"])))
+    path.addEllipse(rect)
+    cx = rect.center().x()
+    h = rect.height()
+
+    if primary:
+        if hover > 0.01:
+            glow = _with_alpha(_parse_color(c["primary"]), 64 * hover)
+            p.setPen(QPen(glow, 3.6))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawEllipse(rect.adjusted(0.5, 0.5, -0.5, -0.5))
+        top = _mix_color(
+            _parse_color(c["primary_hover"]), QColor(255, 255, 255), 0.14 * hover
+        )
+        bottom = _parse_color(c["primary"])
+        if press > 0:
+            bottom = _mix_color(bottom, _parse_color(c["primary_pressed"]), press)
+        fill = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+        fill.setColorAt(0.0, top)
+        fill.setColorAt(1.0, bottom)
+        p.fillPath(path, QBrush(fill))
+        hl = QRadialGradient(QPointF(cx, rect.top() + h * 0.16), rect.width() * 0.62)
+        hl.setColorAt(0.0, QColor(255, 255, 255, 100))
+        hl.setColorAt(1.0, QColor(255, 255, 255, 0))
+        p.fillPath(path, QBrush(hl))
+        p.setPen(QPen(QColor(255, 255, 255, 86), 1.0))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(path)
+        return _parse_color(c["on_primary"])
+
+    base_fill = _mix_color(
+        _parse_color(c["surface_alpha"]),
+        _parse_color(c["surface_hover_alpha"]),
+        hover,
+    )
+    if press > 0:
+        base_fill = _mix_color(base_fill, _parse_color(c["surface_active"]), press * 0.45)
+    border = _mix_color(
+        _parse_color(c["border"]), _parse_color(c["border_strong"]), hover
+    )
+    fg = _parse_color(c["text"])
+    sheen_alpha = 56.0
+    if danger and hover > 0:
+        base_fill = _mix_color(base_fill, _parse_color(c["danger"]), hover)
+        border = _mix_color(border, _parse_color(c["danger"]), hover)
+        fg = _mix_color(_parse_color(c["text"]), _parse_color(c["on_primary"]), hover)
+        sheen_alpha = 56.0 * (1.0 - 0.6 * hover)
+
+    p.fillPath(path, QBrush(base_fill))
+    p.save()
+    p.setClipPath(path)
+    hl = QRadialGradient(QPointF(cx, rect.top() + h * 0.10), rect.width() * 0.78)
+    hl.setColorAt(0.0, QColor(255, 255, 255, int(sheen_alpha + 26 * hover)))
+    hl.setColorAt(1.0, QColor(255, 255, 255, 0))
+    p.fillPath(path, QBrush(hl))
+    p.restore()
+    p.setPen(QPen(border, 1.0))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.drawPath(path)
+    return fg
+
+
+def _draw_app_logo(p: QPainter, rect: QRectF, colors: dict) -> None:
+    """绘制 app.ico 同款 logo：圆角方块 + 白色对勾（液态玻璃带渐变与高光，默认主题为纯色）。"""
+    path = QPainterPath()
+    radius = rect.width() * 0.29
+    path.addRoundedRect(rect, radius, radius)
+    primary = _parse_color(colors["primary"])
+    if colors.get("style") == "default":
+        # 原版默认主题：纯色圆角方块 + 白色对勾
+        p.fillPath(path, QBrush(primary))
+    else:
+        top = _mix_color(primary, QColor(255, 255, 255), 0.30)
+        bottom = _mix_color(primary, QColor(0, 30, 90), 0.22)
+        grad = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+        grad.setColorAt(0.0, top)
+        grad.setColorAt(0.55, primary)
+        grad.setColorAt(1.0, bottom)
+        p.fillPath(path, QBrush(grad))
+        p.save()
+        p.setClipPath(path)
+        hl = QRadialGradient(
+            QPointF(rect.left() + rect.width() * 0.3, rect.top()),
+            rect.width() * 0.85,
+        )
+        hl.setColorAt(0.0, QColor(255, 255, 255, 96))
+        hl.setColorAt(1.0, QColor(255, 255, 255, 0))
+        p.fillPath(path, QBrush(hl))
+        p.restore()
     pen = QPen(
         _parse_color(colors["on_primary"]),
-        max(2.0, rect.width() * 0.10),
+        max(2.0, rect.width() * 0.11),
         Qt.PenStyle.SolidLine,
         Qt.PenCapStyle.RoundCap,
         Qt.PenJoinStyle.RoundJoin,
@@ -907,9 +1203,9 @@ def _draw_app_logo(p: QPainter, rect: QRectF, colors: dict) -> None:
     p.setPen(pen)
     p.setBrush(Qt.BrushStyle.NoBrush)
     check = QPainterPath()
-    check.moveTo(rect.x() + rect.width() * 0.30, rect.y() + rect.height() * 0.52)
-    check.lineTo(rect.x() + rect.width() * 0.44, rect.y() + rect.height() * 0.66)
-    check.lineTo(rect.x() + rect.width() * 0.70, rect.y() + rect.height() * 0.36)
+    check.moveTo(rect.x() + rect.width() * 0.28, rect.y() + rect.height() * 0.52)
+    check.lineTo(rect.x() + rect.width() * 0.43, rect.y() + rect.height() * 0.67)
+    check.lineTo(rect.x() + rect.width() * 0.72, rect.y() + rect.height() * 0.35)
     p.drawPath(check)
 
 
@@ -981,6 +1277,14 @@ def _draw_vector_icon(p: QPainter, kind: str, rect: QRectF, color: QColor) -> No
         path.moveTo(pt(0.26, 0.52).x(), pt(0.26, 0.52).y())
         path.lineTo(pt(0.44, 0.70).x(), pt(0.44, 0.70).y())
         path.lineTo(pt(0.74, 0.32).x(), pt(0.74, 0.32).y())
+        p.drawPath(path)
+    elif kind == "chevron_left":
+        p.setPen(pen)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        path = QPainterPath()
+        path.moveTo(pt(0.60, 0.24).x(), pt(0.60, 0.24).y())
+        path.lineTo(pt(0.36, 0.50).x(), pt(0.36, 0.50).y())
+        path.lineTo(pt(0.60, 0.76).x(), pt(0.60, 0.76).y())
         p.drawPath(path)
     elif kind == "sun":
         p.setPen(pen)
@@ -1076,7 +1380,13 @@ def _draw_vector_icon(p: QPainter, kind: str, rect: QRectF, color: QColor) -> No
 
 
 class IconButton(QAbstractButton):
-    """图标按钮：用 QPainter 绘制矢量图标，避免 emoji/文本字形发虚或渲染不一致。"""
+    """图标按钮：矢量图标 + 液态玻璃底 + 弹性悬停/按压动效。
+
+    tone:
+    - "plain"  透明底，悬停出现圆形柔光（默认，适合行内操作按钮）
+    - "glass"  常驻玻璃圆片（适合工具按钮）
+    - "primary" 蓝色渐变主按钮（白色图标）
+    """
 
     def __init__(
         self,
@@ -1090,6 +1400,7 @@ class IconButton(QAbstractButton):
         muted: bool = False,
         colored: bool = False,
         danger_always: bool = False,
+        tone: str = "plain",
     ):
         super().__init__()
         self._icon = icon
@@ -1099,6 +1410,13 @@ class IconButton(QAbstractButton):
         self._muted = muted
         self._colored = colored
         self._danger_always = danger_always
+        self._tone = tone
+        self._hover = 0.0
+        self._press = 0.0
+        self._hover_anim = QPropertyAnimation(self, b"hover_t", self)
+        self._hover_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._press_anim = QPropertyAnimation(self, b"press_t", self)
+        self._press_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self.setCheckable(checkable)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedSize(size, size)
@@ -1106,6 +1424,52 @@ class IconButton(QAbstractButton):
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         if tooltip:
             self.setToolTip(tooltip)
+
+    # ---- 动画属性 ----
+    def _get_hover_t(self) -> float:
+        return self._hover
+
+    def _set_hover_t(self, value: float):
+        self._hover = max(0.0, min(1.0, float(value)))
+        self.update()
+
+    hover_t = Property(float, _get_hover_t, _set_hover_t)
+
+    def _get_press_t(self) -> float:
+        return self._press
+
+    def _set_press_t(self, value: float):
+        self._press = max(0.0, min(1.0, float(value)))
+        self.update()
+
+    press_t = Property(float, _get_press_t, _set_press_t)
+
+    @staticmethod
+    def _animate(anim: QPropertyAnimation, current: float, target: float, ms: int):
+        anim.stop()
+        anim.setDuration(ms)
+        anim.setStartValue(current)
+        anim.setEndValue(target)
+        anim.start()
+
+    def enterEvent(self, event):
+        if self.isEnabled():
+            self._animate(self._hover_anim, self._hover, 1.0, 150)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._animate(self._hover_anim, self._hover, 0.0, 180)
+        self._animate(self._press_anim, self._press, 0.0, 120)
+        super().leaveEvent(event)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.isEnabled():
+            self._animate(self._press_anim, self._press, 1.0, 90)
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self._animate(self._press_anim, self._press, 0.0, 170)
+        super().mouseReleaseEvent(event)
 
     def set_icon(self, icon: str):
         if icon != self._icon:
@@ -1116,6 +1480,12 @@ class IconButton(QAbstractButton):
         if self.isCheckable():
             self.setChecked(active)
 
+    def configure_style(self, tone: str, colored: bool):
+        """切换界面主题时同步按钮外观（液态玻璃渐变按钮 ↔ 默认主题描边图标按钮）。"""
+        self._tone = tone
+        self._colored = colored
+        self.update()
+
     def _current_icon(self) -> str:
         if self.isCheckable() and self.isChecked():
             return self._active_icon
@@ -1124,16 +1494,15 @@ class IconButton(QAbstractButton):
     def sizeHint(self):
         return QSize(self.width(), self.height())
 
-    def paintEvent(self, event):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        c = self._provider()
+    def _paint_plain(self, p: QPainter, c: dict):
+        """默认主题（原版 Material 风格）：圆形柔光底 + 纯色矢量图标。"""
         w = self.width()
-
+        active = self.underMouse() and self.isEnabled()
+        checked = self.isCheckable() and self.isChecked()
         bg = None
-        if self.isChecked():
+        if checked:
             bg = _parse_color(c["primary_soft"])
-        elif self.underMouse() and self.isEnabled():
+        elif active:
             bg = _parse_color(
                 c["danger_soft"]
                 if (self._danger or self._danger_always)
@@ -1144,27 +1513,114 @@ class IconButton(QAbstractButton):
             p.setBrush(QBrush(bg))
             p.drawEllipse(QRectF(1, 1, w - 2, w - 2))
 
-        if self._colored:
-            fg = _parse_color(c["primary_hover"] if self.underMouse() else c["primary"])
+        colored = self._colored or self._tone == "primary"
+        if colored:
+            fg = _parse_color(c["primary_hover"] if active else c["primary"])
         elif self._danger_always:
             fg = _parse_color(c["danger"])
-        elif self._danger and self.underMouse() and not self.isChecked():
+        elif self._danger and active and not checked:
             fg = _parse_color(c["danger"])
-        elif self.isChecked():
+        elif checked:
             fg = _parse_color(c["primary"])
-        elif self._muted and not self.underMouse():
+        elif self._muted and not active:
             fg = _parse_color(c["subtext"])
         else:
             fg = _parse_color(c["text"])
         if not self.isEnabled():
             fg.setAlpha(max(40, fg.alpha() // 2))
+        _draw_vector_icon(p, self._current_icon(), QRectF(0, 0, w, w), fg)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        c = self._provider()
+        w = self.width()
+        if c.get("style") == "default":
+            self._paint_plain(p, c)
+            p.end()
+            return
+        hover = self._hover if self.isEnabled() else 0.0
+        press = self._press if self.isEnabled() else 0.0
+        checked = self.isCheckable() and self.isChecked()
+
+        # 弹性缩放：悬停轻浮、按压回弹
+        scale = 1.0 + 0.055 * hover - 0.11 * press
+        p.translate(w / 2.0, w / 2.0)
+        p.scale(scale, scale)
+        p.translate(-w / 2.0, -w / 2.0)
+
+        rect = QRectF(1.5, 1.5, w - 3.0, w - 3.0)
+        path = QPainterPath()
+        path.addEllipse(rect)
+
+        if self._tone == "primary":
+            fg = _paint_glass_circle(
+                p, rect, c, hover=hover, press=press, primary=True
+            )
+        elif self._tone == "glass":
+            if checked:
+                p.fillPath(path, QBrush(_parse_color(c["primary_soft"])))
+                hl = QRadialGradient(
+                    QPointF(rect.center().x(), rect.top() + rect.height() * 0.12),
+                    w * 0.7,
+                )
+                hl.setColorAt(0.0, QColor(255, 255, 255, 70))
+                hl.setColorAt(1.0, QColor(255, 255, 255, 0))
+                p.save()
+                p.setClipPath(path)
+                p.fillPath(path, QBrush(hl))
+                p.restore()
+                p.setPen(QPen(_parse_color(c["primary"]), 1.2))
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.drawPath(path)
+                fg = _parse_color(c["primary"])
+            else:
+                fg = _paint_glass_circle(p, rect, c, hover=hover, press=press)
+        else:
+            if checked:
+                p.fillPath(path, QBrush(_parse_color(c["primary_soft"])))
+                p.setPen(QPen(_parse_color(c["primary"]), 1.2))
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.drawPath(path)
+            elif hover > 0.01:
+                key = (
+                    "danger_soft"
+                    if (self._danger or self._danger_always)
+                    else "surface_hover"
+                )
+                bg = _parse_color(c[key])
+                bg.setAlpha(int(bg.alpha() * hover))
+                p.fillPath(path, QBrush(bg))
+            # 前景色随悬停平滑过渡
+            if self._danger_always:
+                fg = _parse_color(c["danger"])
+            elif checked:
+                fg = _parse_color(c["primary"])
+            elif self._colored:
+                fg = _mix_color(
+                    _parse_color(c["primary"]),
+                    _parse_color(c["primary_hover"]),
+                    hover,
+                )
+            elif self._danger:
+                base = _parse_color(c["subtext"] if self._muted else c["text"])
+                fg = _mix_color(base, _parse_color(c["danger"]), hover)
+            elif self._muted:
+                fg = _mix_color(
+                    _parse_color(c["subtext"]), _parse_color(c["text"]), hover
+                )
+            else:
+                fg = _parse_color(c["text"])
+
+        if not self.isEnabled():
+            fg = _with_alpha(fg, max(40, fg.alpha() // 2))
 
         _draw_vector_icon(p, self._current_icon(), QRectF(0, 0, w, w), fg)
         p.end()
 
 
 class FAB(QAbstractButton):
-    """右下角圆形悬浮按钮：图标内嵌于半透明圆形底色中。"""
+    """右下角圆形悬浮按钮：液态玻璃底 / 蓝色渐变主按钮 + 悬停发光与按压回弹。"""
 
     def __init__(
         self,
@@ -1180,12 +1636,63 @@ class FAB(QAbstractButton):
         self._provider = color_provider
         self._tone = tone
         self._danger_hover = danger_hover
+        self._hover = 0.0
+        self._press = 0.0
+        self._hover_anim = QPropertyAnimation(self, b"hover_t", self)
+        self._hover_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._press_anim = QPropertyAnimation(self, b"press_t", self)
+        self._press_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedSize(size, size)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         if tooltip:
             self.setToolTip(tooltip)
+
+    def _get_hover_t(self) -> float:
+        return self._hover
+
+    def _set_hover_t(self, value: float):
+        self._hover = max(0.0, min(1.0, float(value)))
+        self.update()
+
+    hover_t = Property(float, _get_hover_t, _set_hover_t)
+
+    def _get_press_t(self) -> float:
+        return self._press
+
+    def _set_press_t(self, value: float):
+        self._press = max(0.0, min(1.0, float(value)))
+        self.update()
+
+    press_t = Property(float, _get_press_t, _set_press_t)
+
+    @staticmethod
+    def _animate(anim: QPropertyAnimation, current: float, target: float, ms: int):
+        anim.stop()
+        anim.setDuration(ms)
+        anim.setStartValue(current)
+        anim.setEndValue(target)
+        anim.start()
+
+    def enterEvent(self, event):
+        if self.isEnabled():
+            self._animate(self._hover_anim, self._hover, 1.0, 170)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._animate(self._hover_anim, self._hover, 0.0, 200)
+        self._animate(self._press_anim, self._press, 0.0, 120)
+        super().leaveEvent(event)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.isEnabled():
+            self._animate(self._press_anim, self._press, 1.0, 90)
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self._animate(self._press_anim, self._press, 0.0, 200)
+        super().mouseReleaseEvent(event)
 
     def sizeHint(self):
         return QSize(self.width(), self.height())
@@ -1195,27 +1702,65 @@ class FAB(QAbstractButton):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         c = self._provider()
         w = self.width()
-        hover = self.underMouse() and self.isEnabled()
+        if c.get("style") == "default":
+            # 默认主题（原版）：纯色 / 半透明圆底，无缩放与发光
+            hover = self.underMouse() and self.isEnabled()
+            if self._tone == "primary":
+                bg = _parse_color(c["primary"] if hover else c["primary_soft"])
+                fg = _parse_color(c["on_primary"] if hover else c["primary"])
+            elif self._danger_hover and hover:
+                bg = _parse_color(c["danger"])
+                fg = _parse_color(c["on_primary"])
+            else:
+                bg = _parse_color(
+                    c["surface_hover_alpha"] if hover else c["surface_alpha"]
+                )
+                fg = _parse_color(c["text"])
+            p.setPen(QPen(_parse_color(c["border_strong"]), 1.0))
+            p.setBrush(QBrush(bg))
+            p.drawEllipse(QRectF(1.5, 1.5, w - 3, w - 3))
+            _draw_vector_icon(p, self._icon, QRectF(0, 0, w, w), fg)
+            p.end()
+            return
+        hover = self._hover if self.isEnabled() else 0.0
+        press = self._press if self.isEnabled() else 0.0
 
+        scale = 1.0 + 0.06 * hover - 0.12 * press
+        p.translate(w / 2.0, w / 2.0)
+        p.scale(scale, scale)
+        p.translate(-w / 2.0, -w / 2.0)
+
+        # 留出 3px 给悬停外发光
+        rect = QRectF(3.0, 3.0, w - 6.0, w - 6.0)
         if self._tone == "primary":
-            bg = _parse_color(c["primary"] if hover else c["primary_soft"])
-            fg = _parse_color(c["on_primary"] if hover else c["primary"])
-        elif self._danger_hover and hover:
-            bg = _parse_color(c["danger"])
-            fg = _parse_color(c["on_primary"])
+            fg = _paint_glass_circle(
+                p, rect, c, hover=hover, press=press, primary=True
+            )
         else:
-            bg = _parse_color(c["surface_hover_alpha"] if hover else c["surface_alpha"])
-            fg = _parse_color(c["text"])
+            fg = _paint_glass_circle(
+                p,
+                rect,
+                c,
+                hover=hover,
+                press=press,
+                danger=self._danger_hover and hover > 0,
+            )
+            # 危险态过渡时前景色同步切到白色
+            if self._danger_hover and hover > 0:
+                fg = _mix_color(
+                    _parse_color(c["text"]), _parse_color(c["on_primary"]), hover
+                )
+            elif self._danger_hover:
+                fg = _parse_color(c["text"])
+        if not self.isEnabled():
+            fg = _with_alpha(fg, max(40, fg.alpha() // 2))
 
-        p.setPen(QPen(_parse_color(c["border_strong"]), 1.0))
-        p.setBrush(QBrush(bg))
-        p.drawEllipse(QRectF(1.5, 1.5, w - 3, w - 3))
         _draw_vector_icon(p, self._icon, QRectF(0, 0, w, w), fg)
         p.end()
 
 
 class MaterialSwitch(QAbstractButton):
-    """Material 风格开关。"""
+    """iOS 风格开关：胶囊轨道 + 可按压拉伸的白色滑块。"""
 
     def __init__(
         self, color_provider, checked: bool = False, parent: QWidget | None = None
@@ -1223,12 +1768,19 @@ class MaterialSwitch(QAbstractButton):
         super().__init__(parent)
         self._provider = color_provider
         self._offset = 1.0 if checked else 0.0
+        self._hover = 0.0
+        self._press = 0.0
         self._anim: QPropertyAnimation | None = None
+        self._hover_anim = QPropertyAnimation(self, b"hover_t", self)
+        self._hover_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._press_anim = QPropertyAnimation(self, b"press_t", self)
+        self._press_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self.setCheckable(True)
         self.setChecked(checked)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedSize(46, 26)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         self.toggled.connect(self._on_toggled)
 
     def setChecked(self, checked: bool):
@@ -1242,7 +1794,7 @@ class MaterialSwitch(QAbstractButton):
         if self._anim is not None:
             self._anim.stop()
         self._anim = QPropertyAnimation(self, b"offset", self)
-        self._anim.setDuration(170)
+        self._anim.setDuration(230)
         self._anim.setStartValue(self._offset)
         self._anim.setEndValue(1.0 if checked else 0.0)
         self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -1257,6 +1809,51 @@ class MaterialSwitch(QAbstractButton):
 
     offset = Property(float, _get_offset, _set_offset)
 
+    def _get_hover_t(self) -> float:
+        return self._hover
+
+    def _set_hover_t(self, value: float):
+        self._hover = max(0.0, min(1.0, float(value)))
+        self.update()
+
+    hover_t = Property(float, _get_hover_t, _set_hover_t)
+
+    def _get_press_t(self) -> float:
+        return self._press
+
+    def _set_press_t(self, value: float):
+        self._press = max(0.0, min(1.0, float(value)))
+        self.update()
+
+    press_t = Property(float, _get_press_t, _set_press_t)
+
+    @staticmethod
+    def _animate(anim: QPropertyAnimation, current: float, target: float, ms: int):
+        anim.stop()
+        anim.setDuration(ms)
+        anim.setStartValue(current)
+        anim.setEndValue(target)
+        anim.start()
+
+    def enterEvent(self, event):
+        if self.isEnabled():
+            self._animate(self._hover_anim, self._hover, 1.0, 150)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._animate(self._hover_anim, self._hover, 0.0, 180)
+        self._animate(self._press_anim, self._press, 0.0, 120)
+        super().leaveEvent(event)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.isEnabled():
+            self._animate(self._press_anim, self._press, 1.0, 90)
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self._animate(self._press_anim, self._press, 0.0, 200)
+        super().mouseReleaseEvent(event)
+
     def sizeHint(self):
         return QSize(46, 26)
 
@@ -1264,46 +1861,238 @@ class MaterialSwitch(QAbstractButton):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         c = self._provider()
-        track_off = QColor(c["track_off"])
-        primary = QColor(c["primary"])
-        track = _mix_color(track_off, primary, self._offset)
-        track.setAlpha(220)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QBrush(track))
-        p.drawRoundedRect(QRectF(0, 3, self.width(), self.height() - 6), 10, 10)
+        w, h = self.width(), self.height()
+        if c.get("style") == "default":
+            # 默认主题（原版 Material 开关）
+            track = _mix_color(
+                _parse_color(c["track_off"]), _parse_color(c["primary"]), self._offset
+            )
+            track.setAlpha(220)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QBrush(track))
+            p.drawRoundedRect(QRectF(0, 3, w, h - 6), 10, 10)
+            knob_d = 20
+            x = 3 + (w - knob_d - 6) * self._offset
+            y = (h - knob_d) / 2
+            p.setBrush(QBrush(_parse_color(c["on_primary"])))
+            p.setPen(QPen(QColor(0, 0, 0, 32), 1))
+            p.drawEllipse(QRectF(x + 0.5, y + 0.5, knob_d, knob_d))
+            p.end()
+            return
+        hover = self._hover if self.isEnabled() else 0.0
+        press = self._press if self.isEnabled() else 0.0
+        t = self._offset
 
-        knob_d = 20
-        x = 3 + (self.width() - knob_d - 6) * self._offset
-        y = (self.height() - knob_d) / 2
-        p.setBrush(QBrush(QColor(c["on_primary"])))
-        p.setPen(QPen(QColor(0, 0, 0, 32), 1))
-        p.drawEllipse(QRectF(x + 0.5, y + 0.5, knob_d, knob_d))
+        # ---- 轨道 ----
+        track = QRectF(1.0, 2.0, w - 2.0, h - 4.0)
+        track_r = track.height() / 2.0
+        track_path = QPainterPath()
+        track_path.addRoundedRect(track, track_r, track_r)
+
+        off = _parse_color(c["track_off"])
+        off.setAlpha(205)
+        top = _mix_color(off, _parse_color(c["primary_hover"]), t)
+        bottom = _mix_color(off, _parse_color(c["primary"]), t)
+        if hover > 0.01 and t < 0.999:
+            top = _mix_color(top, QColor(255, 255, 255, 255), 0.08 * hover * (1 - t))
+        fill = QLinearGradient(track.topLeft(), track.bottomLeft())
+        fill.setColorAt(0.0, top)
+        fill.setColorAt(1.0, bottom)
+        p.fillPath(track_path, QBrush(fill))
+
+        p.save()
+        p.setClipPath(track_path)
+        sheen = QLinearGradient(track.topLeft(), track.bottomLeft())
+        sheen.setColorAt(0.0, QColor(255, 255, 255, 44 + int(26 * hover)))
+        sheen.setColorAt(0.55, QColor(255, 255, 255, 0))
+        p.fillPath(track_path, QBrush(sheen))
+        p.restore()
+        p.setPen(QPen(QColor(0, 0, 0, 34), 1.0))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(track_path)
+
+        # ---- 滑块（按压时横向拉伸）----
+        d = h - 6.0
+        stretch = 4.5 * press
+        knob_w = d + stretch
+        knob_h = d
+        x0 = 3.0 + (w - d - 6.0) * t
+        kx = x0 - stretch / 2.0
+        ky = (h - knob_h) / 2.0
+        knob = QRectF(kx, ky, knob_w, knob_h)
+        kr = knob_h / 2.0
+        knob_path = QPainterPath()
+        knob_path.addRoundedRect(knob, kr, kr)
+
+        # 柔和投影
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor(0, 0, 0, 34), 2.2))
+        p.save()
+        p.translate(0, 1.4)
+        p.drawPath(knob_path)
+        p.restore()
+
+        kg = QLinearGradient(knob.topLeft(), knob.bottomLeft())
+        kg.setColorAt(0.0, QColor(255, 255, 255))
+        kg.setColorAt(1.0, QColor(236, 239, 246))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(kg))
+        p.drawPath(knob_path)
+        p.setPen(QPen(QColor(0, 0, 0, 26), 0.8))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(knob_path)
         p.end()
 
 
 class CheckButton(QAbstractButton):
-    """Material 圆形复选框。"""
+    """iOS 风格圆形勾选：空心圆环 ↔ 蓝色渐变对勾，带弹性填充动画。"""
 
     def __init__(self, color_provider, parent: QWidget | None = None):
         super().__init__(parent)
         self._provider = color_provider
+        self._progress = 0.0
+        self._hover = 0.0
+        self._syncing = False
+        self._progress_anim: QPropertyAnimation | None = None
+        self._hover_anim = QPropertyAnimation(self, b"hover_t", self)
+        self._hover_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedSize(26, 26)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.toggled.connect(self._on_toggled)
+
+    def setChecked(self, checked: bool):
+        self._syncing = True
+        super().setChecked(checked)
+        self._syncing = False
+        if self._progress_anim is not None:
+            self._progress_anim.stop()
+            self._progress_anim = None
+        self._set_progress(1.0 if checked else 0.0)
+
+    def _on_toggled(self, checked: bool):
+        if self._syncing:
+            return
+        if self._progress_anim is not None:
+            self._progress_anim.stop()
+        target = 1.0 if checked else 0.0
+        anim = QPropertyAnimation(self, b"progress", self)
+        anim.setDuration(210 if checked else 150)
+        anim.setStartValue(self._progress)
+        anim.setEndValue(target)
+        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._progress_anim = anim
+        anim.start()
+
+    def _get_progress(self) -> float:
+        return self._progress
+
+    def _set_progress(self, value: float):
+        self._progress = max(0.0, min(1.0, float(value)))
+        self.update()
+
+    progress = Property(float, _get_progress, _set_progress)
+
+    def _get_hover_t(self) -> float:
+        return self._hover
+
+    def _set_hover_t(self, value: float):
+        self._hover = max(0.0, min(1.0, float(value)))
+        self.update()
+
+    hover_t = Property(float, _get_hover_t, _set_hover_t)
+
+    def _animate_hover(self, target: float, ms: int):
+        self._hover_anim.stop()
+        self._hover_anim.setDuration(ms)
+        self._hover_anim.setStartValue(self._hover)
+        self._hover_anim.setEndValue(target)
+        self._hover_anim.start()
+
+    def enterEvent(self, event):
+        if self.isEnabled():
+            self._animate_hover(1.0, 150)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._animate_hover(0.0, 180)
+        super().leaveEvent(event)
 
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         c = self._provider()
-        rect = QRectF(4, 4, 18, 18)
-        if self.isChecked():
+        if c.get("style") == "default":
+            # 默认主题（原版 Material 圆形复选框）
+            rect = QRectF(4, 4, 18, 18)
+            if self.isChecked():
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QBrush(_parse_color(c["primary"])))
+                p.drawEllipse(rect)
+                pen = QPen(
+                    _parse_color(c["on_primary"]),
+                    2.0,
+                    Qt.PenStyle.SolidLine,
+                    Qt.PenCapStyle.RoundCap,
+                    Qt.PenJoinStyle.RoundJoin,
+                )
+                p.setPen(pen)
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                path = QPainterPath()
+                path.moveTo(9.0, 13.0)
+                path.lineTo(11.8, 15.8)
+                path.lineTo(16.8, 10.2)
+                p.drawPath(path)
+            else:
+                active = self.underMouse() and self.isEnabled()
+                color = _parse_color(c["primary"] if active else c["track_off"])
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.setPen(QPen(color, 2.0))
+                p.drawEllipse(rect.adjusted(0.5, 0.5, -0.5, -0.5))
+            p.end()
+            return
+        r = QRectF(3.0, 3.0, 20.0, 20.0)
+        prog = self._progress
+        hover = self._hover if self.isEnabled() else 0.0
+
+        # 未选中：柔光底 + 圆环
+        if prog < 0.999:
+            if hover > 0.01:
+                fill = _parse_color(c["surface_hover_alpha"])
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QBrush(_with_alpha(fill, fill.alpha() * hover)))
+                p.drawEllipse(r.adjusted(1.0, 1.0, -1.0, -1.0))
+            ring = _mix_color(
+                _parse_color(c["track_off"]), _parse_color(c["primary"]), hover * 0.9
+            )
+            ring = _with_alpha(ring, ring.alpha() * (1.0 - prog))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(ring, 1.8))
+            p.drawEllipse(r.adjusted(1.0, 1.0, -1.0, -1.0))
+
+        # 已选中：蓝色渐变圆 + 高光 + 白色对勾
+        if prog > 0.005:
+            p.save()
+            p.setOpacity(min(1.0, prog))
+            scale = 0.86 + 0.14 * prog
+            p.translate(r.center())
+            p.scale(scale, scale)
+            p.translate(-r.center())
+            grad = QLinearGradient(r.topLeft(), r.bottomLeft())
+            grad.setColorAt(0.0, _parse_color(c["primary_hover"]))
+            grad.setColorAt(1.0, _parse_color(c["primary"]))
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QBrush(QColor(c["primary"])))
-            p.drawEllipse(rect)
+            p.setBrush(QBrush(grad))
+            p.drawEllipse(r)
+            hl = QRadialGradient(QPointF(r.center().x(), r.top() + 3.0), 15.0)
+            hl.setColorAt(0.0, QColor(255, 255, 255, 96))
+            hl.setColorAt(1.0, QColor(255, 255, 255, 0))
+            p.setBrush(QBrush(hl))
+            p.drawEllipse(r)
             pen = QPen(
-                QColor(c["on_primary"]),
+                _parse_color(c["on_primary"]),
                 2.0,
                 Qt.PenStyle.SolidLine,
                 Qt.PenCapStyle.RoundCap,
@@ -1312,17 +2101,11 @@ class CheckButton(QAbstractButton):
             p.setPen(pen)
             p.setBrush(Qt.BrushStyle.NoBrush)
             path = QPainterPath()
-            path.moveTo(9.0, 13.0)
-            path.lineTo(11.8, 15.8)
-            path.lineTo(16.8, 10.2)
+            path.moveTo(8.6, 13.2)
+            path.lineTo(11.5, 16.0)
+            path.lineTo(17.0, 10.4)
             p.drawPath(path)
-        else:
-            color = (
-                QColor(c["primary"]) if self.underMouse() else QColor(c["track_off"])
-            )
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(QPen(color, 2.0))
-            p.drawEllipse(rect.adjusted(0.5, 0.5, -0.5, -0.5))
+            p.restore()
         p.end()
 
 
@@ -1417,6 +2200,40 @@ class HotkeyEdit(QAbstractButton):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         c = self._provider()
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        if c.get("style") == "default":
+            self._paint_default(p, c, rect)
+            p.end()
+            return
+        path = QPainterPath()
+        path.addRoundedRect(rect, 10.0, 10.0)
+        hover = self.underMouse() and not self._recording
+        if self._recording:
+            bg = _parse_color(c["primary_soft"])
+            border = _parse_color(c["primary"])
+        else:
+            bg = _parse_color(c["input_focus"] if hover else c["input"])
+            border = _parse_color(c["border_strong"] if hover else c["border"])
+        p.fillPath(path, QBrush(bg))
+        p.setPen(QPen(border, 1.3 if self._recording else 1.0))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(path)
+        text = "请按下快捷键…" if self._recording else (self._hotkey or "未设置")
+        p.setPen(QPen(_parse_color(c["primary"] if self._recording else c["text"])))
+        font = self.font()
+        font.setPixelSize(12)
+        font.setWeight(
+            QFont.Weight.DemiBold if self._recording else QFont.Weight.Medium
+        )
+        p.setFont(font)
+        p.drawText(
+            rect.adjusted(10, 0, -10, 0),
+            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+            text,
+        )
+        p.end()
+
+    def _paint_default(self, p: QPainter, c: dict, rect: QRectF):
+        """默认主题（原版 Material 风格）：8px 圆角实底输入框 + 9pt 文本。"""
         bg = _parse_color(c["primary_soft"] if self._recording else c["surface_solid"])
         border = _parse_color(c["border_strong"] if self._recording else c["border"])
         p.setPen(QPen(border, 1.0))
@@ -1433,7 +2250,6 @@ class HotkeyEdit(QAbstractButton):
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
             text,
         )
-        p.end()
 
 
 class DragController(QObject):
@@ -1481,20 +2297,28 @@ class ResizeGrip(QWidget):
     def _locked(self) -> bool:
         return bool(self._win.cfg.settings.get("lock_size"))
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.update()
+
+    def enterEvent(self, event):
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self.update()
+        super().leaveEvent(event)
+
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         c = self._win.cfg.colors
-        pen = QPen(
-            _parse_color(c["subtext"]),
-            1.6,
-            Qt.PenStyle.SolidLine,
-            Qt.PenCapStyle.RoundCap,
-        )
-        p.setPen(pen)
-        p.drawLine(11, 3, 3, 11)
-        p.drawLine(13, 3, 3, 13)
-        p.drawLine(15, 3, 3, 15)
+        color = _parse_color(c["subtext"])
+        color.setAlpha(205 if self.underMouse() else 140)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(color))
+        for gx, gy in ((13, 13), (13, 8.5), (8.5, 13), (13, 4), (8.5, 8.5), (4, 13)):
+            p.drawEllipse(QPointF(gx, gy), 1.15, 1.15)
         p.end()
 
     def mousePressEvent(self, event: QMouseEvent):
@@ -1565,10 +2389,15 @@ class RoundedPanel(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         c = self._colors()
         path = self._rounded_path()
-        p.fillPath(path, QBrush(_parse_color(c["panel_alpha"])))
-        p.setPen(QPen(_parse_color(c["border"]), 1.0))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawPath(path)
+        rect = QRectF(0, 0, self.width(), self.height())
+        if c.get("style") == "default":
+            # 默认主题（原版）：纯半透明底 + 细边框
+            p.fillPath(path, QBrush(_parse_color(c["panel_alpha"])))
+            p.setPen(QPen(_parse_color(c["border"]), 1.0))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(path)
+        else:
+            _paint_glass_surface(p, path, rect, c)
         p.end()
 
     def mousePressEvent(self, event: QMouseEvent):
@@ -1593,6 +2422,38 @@ class RoundedPanel(QWidget):
         self._drag_start = None
         self._window_start = None
         super().mouseReleaseEvent(event)
+
+
+class GlassCard(QWidget):
+    """设置页的分组玻璃卡片（比主面板更轻的一层玻璃，形成层次纵深）。"""
+
+    def __init__(self, color_provider, radius: float = 18.0, parent: QWidget | None = None):
+        super().__init__(parent)
+        self._provider = color_provider
+        self._radius = radius
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+
+    def paintEvent(self, event):
+        c = self._provider()
+        if c.get("style") == "default":
+            # 默认主题（原版设置页为平铺列表）：卡片不绘制，设置项直接显示在主面板上
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        path = QPainterPath()
+        path.addRoundedRect(rect, self._radius, self._radius)
+        _paint_glass_surface(
+            p,
+            path,
+            rect,
+            c,
+            fill_top=c["surface_alpha"],
+            fill_bottom=c["surface_alpha"],
+            sheen_strength=0.55,
+            shadow_strength=0.35,
+        )
+        p.end()
 
 
 # ---------------------------------------------------------------------------
@@ -1629,10 +2490,10 @@ class TopBar(RoundedPanel):
         self._provider = color_provider
 
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(14, 6, 10, 6)
+        lay.setContentsMargins(14, 6, 12, 6)
         lay.setSpacing(10)
 
-        self._badge = CountBadge(color_provider, 30)
+        self._badge = CountBadge(color_provider, 32)
         self._badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         lay.addWidget(self._badge, 0, Qt.AlignmentFlag.AlignVCenter)
 
@@ -1646,15 +2507,15 @@ class TopBar(RoundedPanel):
         lay.addStretch(1)
 
         self.add_btn = IconButton(
-            "plus_filled", color_provider, tooltip="新建待办", size=34, colored=True
+            "plus", color_provider, tooltip="新建待办", size=34, tone="primary"
         )
         self.settings_btn = IconButton(
-            "gear_filled",
+            "gear",
             color_provider,
             checkable=True,
             tooltip="设置",
             size=34,
-            colored=True,
+            tone="glass",
         )
         lay.addWidget(self.add_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         lay.addWidget(self.settings_btn, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -1669,6 +2530,19 @@ class TopBar(RoundedPanel):
         self._badge.set_count(count)
         self._count_label.setText(f"{count}个待办事项")
 
+    def apply_style(self):
+        """按当前界面主题切换顶栏按钮外观：液态玻璃圆片 ↔ 默认主题实心图标。"""
+        if self._provider().get("style") == "default":
+            self.add_btn.set_icon("plus_filled")
+            self.add_btn.configure_style("plain", True)
+            self.settings_btn.set_icon("gear_filled")
+            self.settings_btn.configure_style("plain", True)
+        else:
+            self.add_btn.set_icon("plus")
+            self.add_btn.configure_style("primary", False)
+            self.settings_btn.set_icon("gear")
+            self.settings_btn.configure_style("glass", False)
+
 
 # ---------------------------------------------------------------------------
 # 待办行
@@ -1676,6 +2550,8 @@ class TopBar(RoundedPanel):
 
 
 class TodoRow(QFrame):
+    """单条待办：液态玻璃卡片 + 悬停浮起 + 操作按钮渐显 + 编辑取消。"""
+
     toggled = Signal(str, bool)
     edit_requested = Signal(str, str)
     delete_requested = Signal(str)
@@ -1685,12 +2561,20 @@ class TodoRow(QFrame):
         self.todo = todo
         self._provider = color_provider
         self._editing = False
+        self._hover = 0.0
+        self._press = 0.0
+        self._hover_anim = QPropertyAnimation(self, b"hover_t", self)
+        self._hover_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._press_anim = QPropertyAnimation(self, b"press_t", self)
+        self._press_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self.setObjectName("todoRow")
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setFixedHeight(48)
 
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(10, 7, 6, 7)
+        lay.setContentsMargins(12, 6, 8, 6)
         lay.setSpacing(8)
 
         self.check = CheckButton(color_provider, self)
@@ -1704,19 +2588,40 @@ class TodoRow(QFrame):
         self.editor = QLineEdit(self)
         self.editor.setObjectName("editInput")
         self.editor.setMaxLength(MAX_TODO_LENGTH)
+        self.editor.setFixedHeight(32)
+        self.editor.installEventFilter(self)
         self.editor.hide()
         lay.addWidget(self.editor, 1)
 
+        # 悬停时渐显的操作按钮组
+        self._actions = QWidget(self)
+        self._actions.setAttribute(
+            Qt.WidgetAttribute.WA_TranslucentBackground, True
+        )
+        act_lay = QHBoxLayout(self._actions)
+        act_lay.setContentsMargins(0, 0, 0, 0)
+        act_lay.setSpacing(2)
         self.edit_btn = IconButton(
-            "pencil", color_provider, tooltip="编辑", size=24, muted=True
+            "pencil", color_provider, tooltip="编辑", size=26, muted=True
         )
         self.delete_btn = IconButton(
-            "close", color_provider, tooltip="删除", size=24, danger_always=True
+            "close", color_provider, tooltip="删除", size=26, danger=True, muted=True
         )
-        self.edit_btn.hide()
-        self.delete_btn.hide()
-        lay.addWidget(self.edit_btn, 0, Qt.AlignmentFlag.AlignVCenter)
-        lay.addWidget(self.delete_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        act_lay.addWidget(self.edit_btn)
+        act_lay.addWidget(self.delete_btn)
+        self._actions.setFixedHeight(26)
+        self._actions.hide()
+        lay.addWidget(self._actions, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        self._actions_effect = QGraphicsOpacityEffect(self._actions)
+        self._actions_effect.setOpacity(0.0)
+        self._actions.setGraphicsEffect(self._actions_effect)
+        self._actions_anim = QPropertyAnimation(
+            self._actions_effect, b"opacity", self
+        )
+        self._actions_anim.setDuration(150)
+        self._actions_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._actions_anim.finished.connect(self._on_actions_anim_finished)
 
         self.check.toggled.connect(
             lambda checked: self.toggled.emit(self.todo.get("id", ""), checked)
@@ -1729,6 +2634,144 @@ class TodoRow(QFrame):
         self.editor.editingFinished.connect(self._commit_edit)
 
         self.update_appearance()
+
+    # ---- 动画属性 ----
+    def _get_hover_t(self) -> float:
+        return self._hover
+
+    def _set_hover_t(self, value: float):
+        self._hover = max(0.0, min(1.0, float(value)))
+        self.update()
+
+    hover_t = Property(float, _get_hover_t, _set_hover_t)
+
+    def _get_press_t(self) -> float:
+        return self._press
+
+    def _set_press_t(self, value: float):
+        self._press = max(0.0, min(1.0, float(value)))
+        self.update()
+
+    press_t = Property(float, _get_press_t, _set_press_t)
+
+    @staticmethod
+    def _animate(anim: QPropertyAnimation, current: float, target: float, ms: int):
+        anim.stop()
+        anim.setDuration(ms)
+        anim.setStartValue(current)
+        anim.setEndValue(target)
+        anim.start()
+
+    # ---- 悬停/按压 ----
+    def enterEvent(self, event):
+        self._animate(self._hover_anim, self._hover, 1.0, 160)
+        if not self._editing:
+            self._show_actions()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._animate(self._hover_anim, self._hover, 0.0, 200)
+        self._animate(self._press_anim, self._press, 0.0, 120)
+        if not self._editing:
+            self._hide_actions()
+        super().leaveEvent(event)
+
+    def _show_actions(self):
+        self._actions_anim.stop()
+        self.edit_btn.show()
+        self.delete_btn.show()
+        self._actions.show()
+        self._actions_anim.setStartValue(self._actions_effect.opacity())
+        self._actions_anim.setEndValue(1.0)
+        self._actions_anim.start()
+
+    def _hide_actions(self):
+        # 立即隐藏，避免隐藏中的按钮仍可被点击或残留在布局里
+        self._actions_anim.stop()
+        self._actions_effect.setOpacity(0.0)
+        self.edit_btn.hide()
+        self.delete_btn.hide()
+        self._actions.hide()
+
+    def _on_actions_anim_finished(self):
+        if self._actions_effect.opacity() <= 0.01 and not self._editing:
+            self.edit_btn.hide()
+            self.delete_btn.hide()
+            self._actions.hide()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        c = self._provider()
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        hover = self._hover if self.isEnabled() else 0.0
+        press = self._press if self.isEnabled() else 0.0
+        done = bool(self.todo.get("done"))
+
+        if c.get("style") == "default":
+            # 默认主题（原版 Material 风格）：12px 圆角平铺卡片，无高光/内阴影
+            path = QPainterPath()
+            path.addRoundedRect(rect, 12.0, 12.0)
+            fill = _mix_color(
+                _parse_color(c["surface_alpha"]),
+                _parse_color(c["surface_hover_alpha"]),
+                hover,
+            )
+            p.fillPath(path, QBrush(fill))
+            border = _mix_color(
+                _parse_color(c["border"]), _parse_color(c["border_strong"]), hover
+            )
+            p.setPen(QPen(border, 1.0))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(path)
+            p.end()
+            return
+
+        radius = 16.0
+        path = QPainterPath()
+        path.addRoundedRect(rect, radius, radius)
+
+        fill = _mix_color(
+            _parse_color(c["surface_alpha"]),
+            _parse_color(c["surface_hover_alpha"]),
+            hover,
+        )
+        if press > 0:
+            fill = _mix_color(fill, _parse_color(c["surface_active"]), press * 0.4)
+        if done:
+            fill = _with_alpha(fill, fill.alpha() * 0.72)
+        p.fillPath(path, QBrush(fill))
+
+        # 顶部柔光（玻璃表面的高光渐变）
+        p.save()
+        p.setClipPath(path)
+        sheen = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+        top_alpha = c.get("card_sheen", 34) if isinstance(c.get("card_sheen"), int) else 34
+        sheen.setColorAt(0.0, QColor(255, 255, 255, int(top_alpha * (0.55 + 0.45 * hover))))
+        sheen.setColorAt(0.5, QColor(255, 255, 255, 0))
+        p.fillRect(rect, sheen)
+        p.restore()
+
+        # 顶缘镜面细线
+        p.save()
+        p.setClipPath(path)
+        p.translate(0, 1.0)
+        hi = _parse_color(c["glass_border_hi"])
+        hi = _with_alpha(hi, hi.alpha() * (0.42 + 0.4 * hover))
+        p.setPen(QPen(hi, 1.4))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(path)
+        p.restore()
+
+        border = _mix_color(
+            _parse_color(c["border"]), _parse_color(c["border_strong"]), hover
+        )
+        if done:
+            border = _with_alpha(border, border.alpha() * 0.7)
+        p.setPen(QPen(border, 1.0))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(path)
+        p.end()
 
     def update_appearance(self):
         done = bool(self.todo.get("done"))
@@ -1746,33 +2789,41 @@ class TodoRow(QFrame):
         self.check.blockSignals(True)
         self.check.setChecked(done)
         self.check.blockSignals(False)
+        self.update()
 
     def mousePressEvent(self, event: QMouseEvent):
         if event.button() == Qt.MouseButton.LeftButton and not self._editing:
+            self._animate(self._press_anim, self._press, 1.0, 90)
             self.toggled.emit(self.todo.get("id", ""), not bool(self.todo.get("done")))
             event.accept()
             return
         super().mousePressEvent(event)
 
-    def enterEvent(self, event):
-        if not self._editing:
-            self.edit_btn.show()
-            self.delete_btn.show()
-        super().enterEvent(event)
+    def mouseReleaseEvent(self, event: QMouseEvent):
+        self._animate(self._press_anim, self._press, 0.0, 180)
+        super().mouseReleaseEvent(event)
 
-    def leaveEvent(self, event):
-        self.edit_btn.hide()
-        self.delete_btn.hide()
-        super().leaveEvent(event)
+    def eventFilter(self, obj, event):
+        if (
+            obj is self.editor
+            and event.type() == QEvent.Type.KeyPress
+            and event.key() == Qt.Key.Key_Escape
+        ):
+            self._cancel_edit()
+            return True
+        return super().eventFilter(obj, event)
 
     def _begin_edit(self):
         if self._editing:
             return
         self._editing = True
-        self.editor.setText(self.todo.get("title", ""))
-        self.title.hide()
+        self._actions_anim.stop()
+        self._actions_effect.setOpacity(0.0)
         self.edit_btn.hide()
         self.delete_btn.hide()
+        self._actions.hide()
+        self.editor.setText(self.todo.get("title", ""))
+        self.title.hide()
         self.editor.show()
         self.editor.setFocus(Qt.FocusReason.MouseFocusReason)
         self.editor.selectAll()
@@ -1791,11 +2842,99 @@ class TodoRow(QFrame):
             self.edit_requested.emit(self.todo.get("id", ""), text)
         else:
             self.update_appearance()
+        if self.underMouse():
+            self._show_actions()
+
+    def _cancel_edit(self):
+        if not self._editing:
+            return
+        self._editing = False
+        self.editor.hide()
+        self.title.show()
+        self.update_appearance()
+        if self.underMouse():
+            self._show_actions()
 
 
 # ---------------------------------------------------------------------------
 # 主内容面板
 # ---------------------------------------------------------------------------
+
+
+class TodoListContainer(QWidget):
+    """待办列表容器：无待办时在空白区域绘制空状态提示。"""
+
+    def __init__(self, color_provider, parent: QWidget | None = None):
+        super().__init__(parent)
+        self._provider = color_provider
+        self._empty = True
+
+    def set_empty(self, empty: bool):
+        if self._empty != empty:
+            self._empty = empty
+            self.update()
+
+    def paintEvent(self, event):
+        if not self._empty:
+            return
+        w, h = self.width(), self.height()
+        if w <= 0 or h <= 0:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        c = self._provider()
+        cx = w / 2.0
+        cy = max(96.0, h * 0.34)
+        d = 64.0
+        circle = QRectF(cx - d / 2.0, cy - d / 2.0, d, d)
+        path = QPainterPath()
+        path.addEllipse(circle)
+        p.fillPath(path, QBrush(_parse_color(c["surface_alpha"])))
+
+        if c.get("style") != "default":
+            p.save()
+            p.setClipPath(path)
+            sheen_alpha = c.get("card_sheen", 34)
+            sheen_alpha = sheen_alpha if isinstance(sheen_alpha, int) else 34
+            hl = QRadialGradient(QPointF(cx, circle.top() + 10), d * 0.82)
+            hl.setColorAt(0.0, QColor(255, 255, 255, sheen_alpha + 24))
+            hl.setColorAt(1.0, QColor(255, 255, 255, 0))
+            p.fillPath(path, QBrush(hl))
+            p.restore()
+
+        p.setPen(QPen(_parse_color(c["border"]), 1.0))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(path)
+        _draw_vector_icon(
+            p, "check", circle.adjusted(16, 16, -16, -16), _parse_color(c["subtext"])
+        )
+
+        title_font = QFont(self.font())
+        title_font.setPixelSize(14)
+        title_font.setWeight(QFont.Weight.DemiBold)
+        p.setFont(title_font)
+        title_color = _parse_color(c["text"])
+        title_color.setAlpha(210)
+        p.setPen(QPen(title_color))
+        p.drawText(
+            QRectF(8, cy + d / 2.0 + 14, w - 16, 22),
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter,
+            "暂无待办",
+        )
+
+        sub_font = QFont(self.font())
+        sub_font.setPixelSize(12)
+        sub_font.setWeight(QFont.Weight.Normal)
+        p.setFont(sub_font)
+        sub_color = _parse_color(c["subtext"])
+        sub_color.setAlpha(185)
+        p.setPen(QPen(sub_color))
+        p.drawText(
+            QRectF(8, cy + d / 2.0 + 38, w - 16, 20),
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter,
+            "写下想做的事，回车即可添加",
+        )
+        p.end()
 
 
 class MainPanel(RoundedPanel):
@@ -1804,23 +2943,23 @@ class MainPanel(RoundedPanel):
         self._provider = color_provider
 
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(18, 14, 18, 14)
-        lay.setSpacing(10)
+        lay.setContentsMargins(20, 16, 20, 16)
+        lay.setSpacing(12)
 
         title_row = QHBoxLayout()
-        title_row.setSpacing(6)
+        title_row.setSpacing(8)
         self.title_label = QLabel("全部待办")
         self.title_label.setObjectName("mainTitle")
         self.title_label.setAttribute(
             Qt.WidgetAttribute.WA_TransparentForMouseEvents, True
         )
         self.settings_btn = IconButton(
-            "gear_filled",
+            "gear",
             color_provider,
             checkable=True,
             tooltip="设置",
-            size=28,
-            colored=True,
+            size=30,
+            tone="glass",
         )
         title_row.addWidget(self.title_label)
         title_row.addStretch(1)
@@ -1833,7 +2972,8 @@ class MainPanel(RoundedPanel):
         self._input.setObjectName("todoInput")
         self._input.setPlaceholderText("输入待办事项，按 Enter 保存")
         self._input.setMaxLength(MAX_TODO_LENGTH)
-        self._input.setFixedHeight(38)
+        self._input.setFixedHeight(44)
+        self._input.setClearButtonEnabled(False)
         self._input.returnPressed.connect(window._add_from_input)
         lay.addWidget(self._input)
 
@@ -1842,9 +2982,9 @@ class MainPanel(RoundedPanel):
         self._scroll.setFrameShape(QFrame.Shape.NoFrame)
         self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self._list_container = QWidget()
+        self._list_container = TodoListContainer(color_provider)
         self._list_layout = QVBoxLayout(self._list_container)
-        self._list_layout.setContentsMargins(0, 0, 8, 0)
+        self._list_layout.setContentsMargins(0, 0, 6, 0)
         self._list_layout.setSpacing(8)
         self._list_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self._scroll.setWidget(self._list_container)
@@ -1861,7 +3001,12 @@ class MainPanel(RoundedPanel):
             "check", color_provider, tooltip="全部标记完成", size=44, tone="primary"
         )
         self.clear_completed_btn = FAB(
-            "close", color_provider, tooltip="清除已完成", size=44, tone="primary"
+            "close",
+            color_provider,
+            tooltip="清除已完成",
+            size=44,
+            tone="neutral",
+            danger_hover=True,
         )
         self._grip = ResizeGrip(window)
         footer.addWidget(self.check_all_btn, 0, Qt.AlignmentFlag.AlignBottom)
@@ -1878,6 +3023,15 @@ class MainPanel(RoundedPanel):
     def set_radii_for_radius(self, radius: float):
         self.set_radius(radius)
 
+    def apply_style(self):
+        """按当前界面主题切换标题栏设置按钮外观。"""
+        if self._provider().get("style") == "default":
+            self.settings_btn.set_icon("gear_filled")
+            self.settings_btn.configure_style("plain", True)
+        else:
+            self.settings_btn.set_icon("gear")
+            self.settings_btn.configure_style("glass", False)
+
     @property
     def input(self) -> QLineEdit:
         return self._input
@@ -1885,6 +3039,10 @@ class MainPanel(RoundedPanel):
     @property
     def list_layout(self):
         return self._list_layout
+
+    @property
+    def list_container(self) -> TodoListContainer:
+        return self._list_container
 
     @property
     def scroll(self) -> QScrollArea:
@@ -1897,21 +3055,28 @@ class MainPanel(RoundedPanel):
 
 
 class SettingsPanel(RoundedPanel):
+    """iOS 分组卡片式设置页：外观与质感 / 窗口行为 / 全局快捷键。"""
+
     def __init__(self, window: QWidget):
         super().__init__(window, 0.0)
         self._win = window
+        self._provider = lambda: window.cfg.colors
+        # 默认主题下隐藏分组标题与分隔线，还原平铺列表；液态玻璃下显示分组卡片
+        self._group_titles: list[QLabel] = []
+        self._separators: list[QWidget] = []
 
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(16, 12, 16, 12)
-        lay.setSpacing(8)
+        lay.setContentsMargins(20, 14, 20, 14)
+        lay.setSpacing(12)
 
         head = QHBoxLayout()
-        head.setSpacing(6)
+        head.setSpacing(8)
         self._back_btn = IconButton(
-            "close", lambda: window.cfg.colors, tooltip="返回待办", size=28
+            "chevron_left", self._provider, tooltip="返回待办", size=32, tone="glass"
         )
         title = QLabel("设置")
-        title.setObjectName("sectionLabel")
+        title.setObjectName("mainTitle")
+        self._title_label = title
         head.addWidget(self._back_btn)
         head.addWidget(title)
         head.addStretch(1)
@@ -1924,18 +3089,19 @@ class SettingsPanel(RoundedPanel):
         self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         content = QWidget()
         v = QVBoxLayout(content)
-        v.setContentsMargins(2, 2, 8, 2)
-        v.setSpacing(9)
+        v.setContentsMargins(0, 2, 6, 2)
+        v.setSpacing(12)
         self._scroll.setWidget(content)
         self._scroll.viewport().setAutoFillBackground(False)
         self._scroll.viewport().setStyleSheet("background: transparent;")
         lay.addWidget(self._scroll, 1)
 
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(14)
-        grid.setVerticalSpacing(7)
-        grid.setColumnStretch(1, 1)
-
+        # ---- 开关 ----
+        self._ui_style_switch = self._make_switch(
+            self._on_ui_style_changed,
+            window.cfg.settings.get("ui_style", DEFAULT_UI_STYLE) == "liquid",
+        )
+        self._ui_style_switch.setToolTip("开启：iOS 液态玻璃；关闭：经典默认主题")
         self._theme_switch = self._make_switch(
             self._on_theme_changed, window.cfg.settings.get("theme") == "dark"
         )
@@ -1961,100 +3127,100 @@ class SettingsPanel(RoundedPanel):
             self._on_close_tray_changed, window.cfg.settings.get("close_to_tray")
         )
 
-        rows = [
-            ("深色模式", self._theme_switch),
-            ("桌面置顶", self._topmost_switch),
-            ("显示顶部信息栏", self._topbar_switch),
-            ("锁定位置（禁止拖动）", self._lock_position_switch),
-            ("锁定大小（禁止缩放）", self._lock_size_switch),
-            ("开机自启", self._autostart_switch),
-            ("启动时隐藏到托盘", self._tray_switch),
-            ("关闭时最小化到托盘", self._close_tray_switch),
-        ]
-        for row, (text, switch) in enumerate(rows):
-            label = QLabel(text)
-            label.setObjectName("settingLabel")
-            grid.addWidget(
-                label,
-                row,
-                0,
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            )
-            grid.addWidget(
-                switch,
-                row,
-                1,
-                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-            )
-        v.addLayout(grid)
-
-        opacity_row = QHBoxLayout()
-        opacity_label = QLabel("磨砂透明度")
-        opacity_label.setObjectName("settingLabel")
-        self._opacity_value = QLabel("100%")
+        # ---- 滑块 ----
+        self._opacity_value = QLabel(f"{int(window.cfg.settings.get('opacity'))}%")
         self._opacity_value.setObjectName("opacityValue")
         self._opacity_slider = QSlider(Qt.Orientation.Horizontal)
         self._opacity_slider.setRange(40, 100)
         self._opacity_slider.setValue(int(window.cfg.settings.get("opacity")))
-        self._opacity_slider.setFixedWidth(130)
+        self._opacity_slider.setFixedHeight(22)
+        self._opacity_slider.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
         self._opacity_slider.setCursor(Qt.CursorShape.PointingHandCursor)
         self._opacity_slider.valueChanged.connect(self._on_opacity_changed)
-        opacity_row.addWidget(opacity_label)
-        opacity_row.addStretch(1)
-        opacity_row.addWidget(self._opacity_value)
-        opacity_row.addSpacing(8)
-        opacity_row.addWidget(self._opacity_slider)
-        v.addLayout(opacity_row)
 
-        radius_row = QHBoxLayout()
-        radius_label = QLabel("窗体圆角大小")
-        radius_label.setObjectName("settingLabel")
-        self._radius_value = QLabel(f"{window.cfg.settings.get('corner_radius')}px")
+        self._radius_value = QLabel(
+            f"{int(window.cfg.settings.get('corner_radius'))}px"
+        )
         self._radius_value.setObjectName("opacityValue")
         self._radius_slider = QSlider(Qt.Orientation.Horizontal)
         self._radius_slider.setRange(8, 40)
         self._radius_slider.setValue(int(window.cfg.settings.get("corner_radius")))
-        self._radius_slider.setFixedWidth(130)
+        self._radius_slider.setFixedHeight(22)
+        self._radius_slider.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
         self._radius_slider.setCursor(Qt.CursorShape.PointingHandCursor)
         self._radius_slider.valueChanged.connect(self._on_radius_changed)
-        radius_row.addWidget(radius_label)
-        radius_row.addStretch(1)
-        radius_row.addWidget(self._radius_value)
-        radius_row.addSpacing(8)
-        radius_row.addWidget(self._radius_slider)
-        v.addLayout(radius_row)
 
-        hotkey_head = QLabel("全局快捷键")
-        hotkey_head.setObjectName("settingLabel")
-        v.addWidget(hotkey_head)
-
-        show_hk_row = QHBoxLayout()
-        show_hk_label = QLabel("唤起组件")
-        show_hk_label.setObjectName("settingLabel")
+        # ---- 快捷键 ----
         self._show_hotkey_edit = HotkeyEdit(
-            lambda: window.cfg.colors, window.cfg.settings.get("show_hotkey"), self
+            self._provider, window.cfg.settings.get("show_hotkey"), self
         )
         self._show_hotkey_edit.hotkey_changed.connect(self._on_show_hotkey_changed)
-        show_hk_row.addWidget(show_hk_label)
-        show_hk_row.addStretch(1)
-        show_hk_row.addWidget(self._show_hotkey_edit)
-        v.addLayout(show_hk_row)
-
-        new_hk_row = QHBoxLayout()
-        new_hk_label = QLabel("新建待办")
-        new_hk_label.setObjectName("settingLabel")
         self._new_hotkey_edit = HotkeyEdit(
-            lambda: window.cfg.colors, window.cfg.settings.get("new_todo_hotkey"), self
+            self._provider, window.cfg.settings.get("new_todo_hotkey"), self
         )
         self._new_hotkey_edit.hotkey_changed.connect(self._on_new_hotkey_changed)
-        new_hk_row.addWidget(new_hk_label)
-        new_hk_row.addStretch(1)
-        new_hk_row.addWidget(self._new_hotkey_edit)
-        v.addLayout(new_hk_row)
+
+        # ---- 分组卡片：外观与质感 ----
+        group, body = self._make_group("外观与质感")
+        self._add_row(
+            body, self._make_switch_row("液态玻璃主题", self._ui_style_switch), True
+        )
+        self._add_row(body, self._make_switch_row("深色模式", self._theme_switch))
+        self._add_row(body, self._make_switch_row("显示顶部信息栏", self._topbar_switch))
+        self._add_row(
+            body,
+            self._make_slider_row(
+                "磨砂透明度", self._opacity_value, self._opacity_slider
+            ),
+        )
+        self._add_row(
+            body,
+            self._make_slider_row(
+                "窗体圆角大小", self._radius_value, self._radius_slider
+            ),
+        )
+        v.addLayout(group)
+
+        # ---- 分组卡片：窗口行为 ----
+        group, body = self._make_group("窗口行为")
+        self._add_row(body, self._make_switch_row("桌面置顶", self._topmost_switch), True)
+        self._add_row(
+            body,
+            self._make_switch_row("锁定位置（禁止拖动）", self._lock_position_switch),
+        )
+        self._add_row(
+            body,
+            self._make_switch_row("锁定大小（禁止缩放）", self._lock_size_switch),
+        )
+        self._add_row(body, self._make_switch_row("开机自启", self._autostart_switch))
+        self._add_row(
+            body, self._make_switch_row("启动时隐藏到托盘", self._tray_switch)
+        )
+        self._add_row(
+            body, self._make_switch_row("关闭时最小化到托盘", self._close_tray_switch)
+        )
+        v.addLayout(group)
+
+        # ---- 分组卡片：全局快捷键 ----
+        group, body = self._make_group("全局快捷键")
+        self._add_row(
+            body,
+            self._make_hotkey_row("唤起组件", self._show_hotkey_edit),
+            True,
+        )
+        self._add_row(
+            body, self._make_hotkey_row("新建待办", self._new_hotkey_edit)
+        )
+        v.addLayout(group)
 
         self._github_btn = QPushButton("GitHub 项目仓库  ↗")
         self._github_btn.setObjectName("githubButton")
         self._github_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._github_btn.setFixedHeight(38)
         self._github_btn.clicked.connect(self._open_github)
         v.addWidget(self._github_btn)
 
@@ -2062,8 +3228,89 @@ class SettingsPanel(RoundedPanel):
         self._version_label.setObjectName("versionLabel")
         self._version_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         v.addWidget(self._version_label)
+        v.addStretch(1)
 
         self._back_btn.clicked.connect(lambda: self._win.set_settings_open(False))
+
+    # ---- 分组与行构建 ----
+    def _make_group(self, title_text: str):
+        wrap = QVBoxLayout()
+        wrap.setContentsMargins(0, 0, 0, 0)
+        wrap.setSpacing(6)
+        if title_text:
+            head = QLabel(title_text)
+            head.setObjectName("groupTitle")
+            wrap.addWidget(head)
+            self._group_titles.append(head)
+        card = GlassCard(self._provider, radius=18.0)
+        body = QVBoxLayout(card)
+        body.setContentsMargins(14, 4, 14, 4)
+        body.setSpacing(0)
+        wrap.addWidget(card)
+        return wrap, body
+
+    def _add_row(self, body: QVBoxLayout, row: QWidget, first: bool = False):
+        if not first:
+            sep_wrap = QWidget()
+            sep_wrap.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+            sh = QHBoxLayout(sep_wrap)
+            sh.setContentsMargins(2, 0, 2, 0)
+            sh.setSpacing(0)
+            sep = QFrame()
+            sep.setObjectName("groupSeparator")
+            sep.setFixedHeight(1)
+            sh.addWidget(sep)
+            self._separators.append(sep_wrap)
+            body.addWidget(sep_wrap)
+        body.addWidget(row)
+
+    @staticmethod
+    def _row_label(text: str) -> QLabel:
+        label = QLabel(text)
+        label.setObjectName("settingLabel")
+        return label
+
+    def _make_switch_row(self, text: str, switch: QWidget) -> QWidget:
+        row = QWidget()
+        row.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        row.setFixedHeight(44)
+        h = QHBoxLayout(row)
+        h.setContentsMargins(2, 0, 2, 0)
+        h.setSpacing(10)
+        h.addWidget(self._row_label(text), 0, Qt.AlignmentFlag.AlignVCenter)
+        h.addStretch(1)
+        h.addWidget(switch, 0, Qt.AlignmentFlag.AlignVCenter)
+        return row
+
+    def _make_slider_row(
+        self, text: str, value_label: QLabel, slider: QSlider
+    ) -> QWidget:
+        row = QWidget()
+        row.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        v = QVBoxLayout(row)
+        v.setContentsMargins(2, 8, 2, 8)
+        v.setSpacing(6)
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(8)
+        top.addWidget(self._row_label(text), 0, Qt.AlignmentFlag.AlignVCenter)
+        top.addStretch(1)
+        top.addWidget(value_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        v.addLayout(top)
+        v.addWidget(slider)
+        return row
+
+    def _make_hotkey_row(self, text: str, edit: HotkeyEdit) -> QWidget:
+        row = QWidget()
+        row.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        row.setFixedHeight(44)
+        h = QHBoxLayout(row)
+        h.setContentsMargins(2, 0, 2, 0)
+        h.setSpacing(10)
+        h.addWidget(self._row_label(text), 0, Qt.AlignmentFlag.AlignVCenter)
+        h.addStretch(1)
+        h.addWidget(edit, 0, Qt.AlignmentFlag.AlignVCenter)
+        return row
 
     def _make_switch(self, handler, default: bool) -> MaterialSwitch:
         switch = MaterialSwitch(
@@ -2075,9 +3322,35 @@ class SettingsPanel(RoundedPanel):
     def set_radii_for_radius(self, radius: float):
         self.set_radius(radius)
 
+    def apply_style(self):
+        """按当前界面主题切换设置页外观：液态玻璃分组卡片 ↔ 默认主题平铺列表。"""
+        default = self._win.cfg.colors.get("style") == "default"
+        for label in self._group_titles:
+            label.setVisible(not default)
+        for sep in self._separators:
+            sep.setVisible(not default)
+        if default:
+            self._back_btn.set_icon("close")
+            self._back_btn.configure_style("plain", False)
+        else:
+            self._back_btn.set_icon("chevron_left")
+            self._back_btn.configure_style("glass", False)
+        name = "sectionLabel" if default else "mainTitle"
+        if self._title_label.objectName() != name:
+            self._title_label.setObjectName(name)
+            st = self._title_label.style()
+            if st is not None:
+                st.unpolish(self._title_label)
+                st.polish(self._title_label)
+        self.update()
+
     def sync_from_cfg(self):
         cfg = self._win.cfg
         pairs = [
+            (
+                self._ui_style_switch,
+                cfg.settings.get("ui_style", DEFAULT_UI_STYLE) == "liquid",
+            ),
             (self._theme_switch, cfg.settings.get("theme") == "dark"),
             (self._topmost_switch, cfg.settings.get("topmost")),
             (self._topbar_switch, cfg.settings.get("show_top_bar")),
@@ -2103,6 +3376,9 @@ class SettingsPanel(RoundedPanel):
         self._new_hotkey_edit.set_hotkey(cfg.settings.get("new_todo_hotkey"))
 
     # ---- 设置回调 ----
+    def _on_ui_style_changed(self, checked: bool):
+        self._win.set_ui_style("liquid" if checked else "default")
+
     def _on_theme_changed(self, checked: bool):
         self._win.set_theme("dark" if checked else "light")
 
@@ -2160,15 +3436,16 @@ def build_qss(c: dict) -> str:
     QWidget {{
         background: transparent;
         color: {c['text']};
-        font-family: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif;
+        font-family: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif;
         font-size: 13px;
     }}
     QToolTip {{
         background-color: {c['surface_solid']};
         color: {c['text']};
-        border: 1px solid {c['border']};
-        border-radius: 6px;
-        padding: 5px 8px;
+        border: 1px solid {c['border_strong']};
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 12px;
     }}
     QLabel#topbarCount {{
         color: {c['text']};
@@ -2176,44 +3453,59 @@ def build_qss(c: dict) -> str:
         font-weight: 600;
     }}
     QLabel#mainTitle {{
-        font-size: 15px;
+        font-size: 17px;
         font-weight: 700;
     }}
     QLabel#sectionLabel {{
-        font-size: 14px;
+        font-size: 15px;
         font-weight: 600;
+    }}
+    QLabel#groupTitle {{
+        color: {c['subtext']};
+        font-size: 12px;
+        font-weight: 600;
+        padding-left: 4px;
     }}
     QLabel#settingLabel {{
         color: {c['text']};
-        font-size: 12px;
+        font-size: 13px;
+        font-weight: 500;
     }}
     QLabel#opacityValue {{
         color: {c['primary']};
         font-size: 12px;
         font-weight: 600;
-        min-width: 36px;
+        min-width: 30px;
+        padding: 2px 8px;
+        background-color: {c['primary_soft']};
+        border-radius: 9px;
     }}
     QLineEdit#todoInput {{
         background-color: {c['input']};
         border: 1px solid {c['border']};
-        border-radius: 12px;
-        padding: 8px 14px;
-        font-size: 13px;
+        border-radius: 14px;
+        padding: 0px 16px;
+        font-size: 14px;
         color: {c['text']};
         selection-background-color: {c['primary']};
+        selection-color: {c['on_primary']};
+    }}
+    QLineEdit#todoInput:hover {{
+        border: 1px solid {c['border_strong']};
     }}
     QLineEdit#todoInput:focus {{
         border: 1px solid {c['primary']};
-        background-color: {c['surface_solid']};
+        background-color: {c['input_focus']};
     }}
     QLineEdit#editInput {{
-        background-color: {c['surface_solid']};
+        background-color: {c['input_focus']};
         border: 1px solid {c['primary']};
-        border-radius: 8px;
-        padding: 6px 8px;
+        border-radius: 10px;
+        padding: 4px 10px;
         color: {c['text']};
-        font-size: 12px;
+        font-size: 13px;
         selection-background-color: {c['primary']};
+        selection-color: {c['on_primary']};
     }}
     QScrollArea {{
         border: none;
@@ -2222,12 +3514,12 @@ def build_qss(c: dict) -> str:
     QScrollBar:vertical {{
         background: transparent;
         width: 6px;
-        margin: 2px 0 2px 0;
+        margin: 4px 0 4px 0;
     }}
     QScrollBar::handle:vertical {{
         background: {c['scroll']};
         border-radius: 3px;
-        min-height: 28px;
+        min-height: 32px;
     }}
     QScrollBar::handle:vertical:hover {{
         background: {c['primary']};
@@ -2239,40 +3531,43 @@ def build_qss(c: dict) -> str:
     QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
         background: none;
     }}
-    QFrame#todoRow {{
-        background-color: {c['surface_alpha']};
-        border: 1px solid {c['border']};
-        border-radius: 12px;
-    }}
-    QFrame#todoRow:hover {{
-        background-color: {c['surface_hover_alpha']};
-        border: 1px solid {c['border_strong']};
+    QFrame#groupSeparator {{
+        background-color: {c['separator']};
+        border: none;
     }}
     QLabel#todoTitle {{
-        font-size: 13px;
-        font-weight: 600;
+        font-size: 14px;
+        font-weight: 500;
         color: {c['text']};
     }}
     QLabel#todoTitle[done="true"] {{
         color: {c['subtext']};
+        font-weight: 400;
     }}
     QPushButton#githubButton {{
-        background-color: {c['primary_soft']};
+        background-color: {c['surface_alpha']};
         color: {c['primary']};
-        border: none;
-        border-radius: 12px;
-        padding: 8px 10px;
-        font-size: 12px;
+        border: 1px solid {c['border']};
+        border-radius: 19px;
+        padding: 0 14px;
+        font-size: 13px;
         font-weight: 600;
     }}
     QPushButton#githubButton:hover {{
+        background-color: {c['primary_soft']};
+        border: 1px solid {c['primary']};
+    }}
+    QPushButton#githubButton:pressed {{
         background-color: {c['primary']};
         color: {c['on_primary']};
     }}
     QLabel#versionLabel {{
         color: {c['subtext']};
-        font-size: 10px;
+        font-size: 11px;
         padding: 2px 0;
+    }}
+    QSlider {{
+        background: transparent;
     }}
     QSlider::groove:horizontal {{
         height: 4px;
@@ -2280,16 +3575,23 @@ def build_qss(c: dict) -> str:
         border-radius: 2px;
     }}
     QSlider::sub-page:horizontal {{
-        background: {c['primary']};
+        background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {c['primary']}, stop:1 {c['primary_hover']});
+        border-radius: 2px;
+    }}
+    QSlider::add-page:horizontal {{
+        background: {c['track_off']};
         border-radius: 2px;
     }}
     QSlider::handle:horizontal {{
-        background: {c['on_primary']};
+        background: #FFFFFF;
+        border: 1px solid rgba(0, 0, 0, 44);
+        width: 18px;
+        height: 18px;
+        margin: -7px 0;
+        border-radius: 9px;
+    }}
+    QSlider::handle:horizontal:hover {{
         border: 2px solid {c['primary']};
-        width: 16px;
-        height: 16px;
-        margin: -6px 0;
-        border-radius: 8px;
     }}
     QMenu {{
         background-color: {c['surface_solid']};
@@ -2301,7 +3603,7 @@ def build_qss(c: dict) -> str:
     QMenu::item {{
         background: transparent;
         padding: 7px 18px;
-        border-radius: 6px;
+        border-radius: 7px;
     }}
     QMenu::item:selected {{
         background-color: {c['surface_hover']};
@@ -2321,11 +3623,126 @@ def build_qss(c: dict) -> str:
         background-color: {c['primary']};
         color: {c['on_primary']};
         border: none;
-        border-radius: 8px;
-        padding: 6px 16px;
+        border-radius: 9px;
+        padding: 7px 18px;
         min-width: 60px;
     }}
     """
+
+
+# ---------------------------------------------------------------------------
+# 轻提示 Toast（底部居中胶囊，自动淡入淡出）
+# ---------------------------------------------------------------------------
+
+
+class Toast(QWidget):
+    """窗口内轻提示：液态玻璃胶囊 + 自动淡出，不拦截鼠标事件。"""
+
+    def __init__(self, window: QWidget):
+        super().__init__(window)
+        self._win = window
+        self._text = ""
+        self._hold_ms = 1500
+        self._fading_in = True
+        self._effect = QGraphicsOpacityEffect(self)
+        self._effect.setOpacity(0.0)
+        self.setGraphicsEffect(self._effect)
+        self._anim = QPropertyAnimation(self._effect, b"opacity", self)
+        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._anim.finished.connect(self._on_anim_finished)
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self._fade_out)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.hide()
+
+    @staticmethod
+    def _font() -> QFont:
+        font = QFont()
+        font.setFamilies(
+            [
+                "Segoe UI Variable Display",
+                "Segoe UI",
+                "Microsoft YaHei UI",
+                "PingFang SC",
+            ]
+        )
+        font.setPixelSize(12)
+        font.setWeight(QFont.Weight.DemiBold)
+        return font
+
+    def show_message(self, text: str, hold_ms: int = 1500):
+        self._text = str(text)
+        fm = QFontMetrics(self._font())
+        width = max(76, fm.horizontalAdvance(self._text) + 36)
+        self.setFixedSize(int(width), 32)
+        self._hold_ms = hold_ms
+        self._timer.stop()
+        self._layout_in_window()
+        self.show()
+        self.raise_()
+        self.update()
+        self._start_fade(1.0, 180, fading_in=True)
+
+    def _start_fade(self, target: float, ms: int, fading_in: bool):
+        self._fading_in = fading_in
+        self._anim.stop()
+        self._anim.setDuration(ms)
+        self._anim.setStartValue(self._effect.opacity())
+        self._anim.setEndValue(target)
+        self._anim.start()
+
+    def _on_anim_finished(self):
+        if self._fading_in:
+            self._timer.start(self._hold_ms)
+        else:
+            self.hide()
+
+    def _fade_out(self):
+        self._start_fade(0.0, 240, fading_in=False)
+
+    def _layout_in_window(self):
+        w = self._win.width()
+        h = self._win.height()
+        x = max(0, (w - self.width()) // 2)
+        y = max(0, h - self.height() - 74)
+        self.move(x, y)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        c = self._win.cfg.colors
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        radius = rect.height() / 2.0
+        path = QPainterPath()
+        path.addRoundedRect(rect, radius, radius)
+        solid = _parse_color(c["surface_solid"])
+        if c.get("style") == "default":
+            # 默认主题：纯色胶囊 + 细描边
+            p.fillPath(path, QBrush(_with_alpha(solid, 242)))
+            p.setPen(QPen(_parse_color(c["border_strong"]), 1.0))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(path)
+        else:
+            _paint_glass_surface(
+                p,
+                path,
+                rect,
+                c,
+                fill_top=_with_alpha(solid, 232),
+                fill_bottom=_with_alpha(solid, 218),
+                sheen_strength=0.55,
+                shadow_strength=0.4,
+            )
+        p.setFont(self._font())
+        p.setPen(QPen(_parse_color(c["text"])))
+        p.drawText(
+            rect.adjusted(12, 0, -12, 0),
+            Qt.AlignmentFlag.AlignCenter,
+            self._text,
+        )
+        p.end()
 
 
 # ---------------------------------------------------------------------------
@@ -2342,6 +3759,9 @@ class MainWindow(QWidget):
         self._tray_available = False
         self._tray: QSystemTrayIcon | None = None
         self._tray_theme: str | None = None
+        self._page_fade_anim: QPropertyAnimation | None = None
+        self._animate_next_row = False
+        self._toast: Toast | None = None
         self._geometry_save_timer = QTimer(self)
         self._geometry_save_timer.setSingleShot(True)
         self._geometry_save_timer.setInterval(450)
@@ -2467,6 +3887,8 @@ class MainWindow(QWidget):
         self._stack.addWidget(self._settings)  # 页面 1：设置视图
         outer.addWidget(self._stack, 1)
 
+        self._toast = Toast(self)
+
         self._update_top_bar_visibility()
 
     # -------------------------------------------------------------- 主题
@@ -2478,14 +3900,33 @@ class MainWindow(QWidget):
         self.setWindowIcon(icon)
         if app:
             app.setWindowIcon(icon)
+        self._apply_input_palette()
         self._update_radii()
+        self._top_bar.apply_style()
+        self._main_panel.apply_style()
+        self._settings.apply_style()
         self._top_bar.update()
         self._main_panel.update()
+        self._main_panel.list_container.update()
         self._settings.update()
         self._sync_controls()
         self._refresh_todos()
+        # 自定义绘制控件（玻璃卡片、按钮、开关等）读取主题 token 实时上色，需整体重绘
+        for child in self.findChildren(QWidget):
+            child.update()
+        if self._toast is not None:
+            self._toast.update()
         if self.isVisible():
             self._effects_timer.start(0)
+
+    def _apply_input_palette(self):
+        c = self.cfg.colors
+        edit = self._main_panel.input
+        pal = edit.palette()
+        ph = _parse_color(c["subtext"])
+        ph.setAlpha(170)
+        pal.setColor(QPalette.ColorRole.PlaceholderText, ph)
+        edit.setPalette(pal)
 
     def _update_radii(self):
         radius = float(self.cfg.settings.get("corner_radius", DEFAULT_CORNER_RADIUS))
@@ -2502,6 +3943,16 @@ class MainWindow(QWidget):
         self.cfg.settings["theme"] = theme
         self.cfg.save_settings()
         self.apply_theme()
+
+    def set_ui_style(self, style: str):
+        """切换界面主题：liquid（iOS 液态玻璃）/ default（原版默认主题）。"""
+        style = "default" if style == "default" else DEFAULT_UI_STYLE
+        if style == self.cfg.settings.get("ui_style", DEFAULT_UI_STYLE):
+            return
+        self.cfg.settings["ui_style"] = style
+        self.cfg.save_settings()
+        self.apply_theme()
+        self._show_toast(f"已切换为{UI_STYLE_LABELS[style]}")
 
     # -------------------------------------------------------------- 设置
     def set_setting(self, key: str, value):
@@ -2543,6 +3994,7 @@ class MainWindow(QWidget):
         self.cfg.settings[key] = str(text)
         self.cfg.save_settings()
         self._register_hotkeys()
+        self._show_toast(f"快捷键已更新为 {text}")
 
     def set_autostart(self, enabled: bool):
         ok, error = set_autostart(bool(enabled))
@@ -2557,6 +4009,8 @@ class MainWindow(QWidget):
             QMessageBox.warning(self, APP_DISPLAY_NAME, f"开机自启设置失败：\n{error}")
 
     def set_settings_open(self, open_: bool):
+        page = self._settings if open_ else self._main_panel
+        switching = self._stack.currentWidget() is not page
         self._stack.setCurrentIndex(1 if open_ else 0)
         if open_:
             self._settings.sync_from_cfg()
@@ -2564,8 +4018,43 @@ class MainWindow(QWidget):
             btn.blockSignals(True)
             btn.set_active(bool(open_))
             btn.blockSignals(False)
+        if switching and self.isVisible():
+            self._animate_page_in(page)
         if self.isVisible():
             self._effects_timer.start(0)
+
+    def _animate_page_in(self, widget: QWidget, duration: int = 220):
+        """页面切换时的淡入过渡，避免生硬地整页替换。"""
+        prev = self._page_fade_anim
+        if prev is not None:
+            try:
+                prev.stop()
+            except RuntimeError:
+                pass
+            self._page_fade_anim = None
+        for page in (self._main_panel, self._settings):
+            if page is not widget and page.graphicsEffect() is not None:
+                page.setGraphicsEffect(None)
+        effect = QGraphicsOpacityEffect(widget)
+        effect.setOpacity(0.0)
+        widget.setGraphicsEffect(effect)
+        anim = QPropertyAnimation(effect, b"opacity", self)
+        anim.setDuration(duration)
+        anim.setStartValue(0.0)
+        anim.setEndValue(1.0)
+        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+        def _cleanup():
+            if widget.graphicsEffect() is effect:
+                widget.setGraphicsEffect(None)
+
+        anim.finished.connect(_cleanup)
+        self._page_fade_anim = anim
+        anim.start()
+
+    def _show_toast(self, text: str):
+        if self._toast is not None:
+            self._toast.show_message(text)
 
     def settings_open(self) -> bool:
         return self._stack.currentWidget() is self._settings
@@ -2620,8 +4109,11 @@ class MainWindow(QWidget):
         }
         self.cfg.todos.insert(0, todo)
         self.cfg.save_todos()
+        self._animate_next_row = True
         self._sync_row_order()
+        self._animate_next_row = False
         self._main_panel.scroll.verticalScrollBar().setValue(0)
+        self._show_toast("已添加待办")
 
     def _sorted_todos(self):
         pending = [t for t in self.cfg.todos if not t.get("done")]
@@ -2638,6 +4130,27 @@ class MainWindow(QWidget):
         row.toggled.connect(self._on_row_toggled)
         row.edit_requested.connect(self._on_row_edited)
         row.delete_requested.connect(self._on_row_deleted)
+        if self._animate_next_row:
+            self._animate_next_row = False
+            effect = QGraphicsOpacityEffect(row)
+            effect.setOpacity(0.0)
+            row.setGraphicsEffect(effect)
+            anim = QPropertyAnimation(effect, b"opacity", row)
+            anim.setDuration(240)
+            anim.setStartValue(0.0)
+            anim.setEndValue(1.0)
+            anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+            def _cleanup(r=row, e=effect):
+                try:
+                    if r.graphicsEffect() is e:
+                        r.setGraphicsEffect(None)
+                except RuntimeError:
+                    pass
+
+            anim.finished.connect(_cleanup)
+            row._reveal_anim = anim
+            anim.start()
         return row
 
     def _refresh_todos(self):
@@ -2730,20 +4243,26 @@ class MainWindow(QWidget):
 
     def mark_all_done(self):
         if not self.cfg.todos:
+            self._show_toast("暂无待办事项")
             return
-        changed = False
+        changed = 0
         for todo in self.cfg.todos:
             if not todo.get("done"):
                 todo["done"] = True
                 todo["completed_at"] = _now_iso()
                 todo["updated_at"] = _now_iso()
-                changed = True
+                changed += 1
         if changed:
             self.cfg.save_todos()
             self._sync_row_order()
+            self._show_toast(f"已全部完成 · {changed} 项")
+        else:
+            self._show_toast("所有待办都已完成")
 
     def clear_completed(self):
-        if not any(t.get("done") for t in self.cfg.todos):
+        done_count = sum(1 for t in self.cfg.todos if t.get("done"))
+        if not done_count:
+            self._show_toast("没有已完成的事项")
             return
         self.cfg.todos = [t for t in self.cfg.todos if not t.get("done")]
         self._pending_toggles = {
@@ -2751,11 +4270,13 @@ class MainWindow(QWidget):
         }
         self.cfg.save_todos()
         self._sync_row_order()
+        self._show_toast(f"已清除 {done_count} 项已完成")
 
     def _refresh_summary(self):
         total = len(self.cfg.todos)
         done = sum(1 for t in self.cfg.todos if t.get("done"))
         self._top_bar.update_count(total - done)
+        self._main_panel.list_container.set_empty(total == 0)
 
     # -------------------------------------------------------------- 控件同步
     def _sync_controls(self):
@@ -3002,6 +4523,9 @@ class MainWindow(QWidget):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self._geometry_save_timer.start()
+        if self._toast is not None and self._toast.isVisible():
+            self._toast._layout_in_window()
+            self._toast.raise_()
         if self.isVisible():
             self._effects_timer.start()
 
